@@ -1,0 +1,28 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  margin-bottom: var(--bw-space-lg);
+  padding: var(--bw-space-md) var(--bw-space-lg);
+  border: 1px solid var(--bw-border);
+  border-left: 4px solid var(--bw-danger);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-surface);
+}
+
+.banner[data-kind="journaled"] {
+  border-left-color: var(--bw-warning);
+}
+
+.banner[data-kind="recovered"] {
+  border-left-color: var(--bw-accent);
+}
+
+.details {
+  color: var(--bw-text-muted);
+}
+
+.failed {
+  color: var(--bw-danger);
+}

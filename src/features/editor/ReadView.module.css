@@ -1,0 +1,85 @@
+/* Colors and spacing come only from the --bw-* token variables (src/ui/tokens.ts). */
+.notice {
+  margin-bottom: var(--bw-space-md);
+  color: var(--bw-text-muted);
+}
+
+.edit {
+  flex-shrink: 0;
+}
+
+/* The editor's classes give the blocks their look; only the rows on screen exist. */
+.rows {
+  position: relative;
+  cursor: text;
+}
+
+/* Page text as in the editor (BlockEditor.module.css, D-134); both classes sit on one element and
+   together outweigh the library's own rule. */
+.rows:global(.bn-default-styles) {
+  font-family: var(--bw-text-font);
+  font-size: var(--bw-text-size);
+}
+
+/* Positioned rows ignore their parent's padding: they take it over, so text lines up as in the editor. */
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding-inline: inherit;
+}
+
+.rows :global(a[data-inline-content-type="link"]) {
+  color: var(--bw-accent);
+  text-underline-offset: 3px;
+}
+
+.rows :global(input[type="checkbox"]) {
+  pointer-events: none;
+}
+
+/* Headings and list points as in the editor (BlockEditor.module.css, D-105). */
+.rows :global(.bn-block-content[data-content-type="heading"]) {
+  --level: 1.875em;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  letter-spacing: -0.015em;
+}
+
+.rows :global(.bn-block-content[data-content-type="heading"][data-level="2"]) {
+  --level: 1.5em;
+}
+
+.rows :global(.bn-block-content[data-content-type="heading"][data-level="3"]) {
+  --level: 1.2em;
+}
+
+/* List points are squares of the tape (D-105): written ones, then empty ones one level down. */
+.rows :global(.bn-block-group) {
+  --bn-bullet-marker: "\25AA\FE0E";
+}
+
+.rows :global([data-content-type="bulletListItem"] ~ .bn-block-group) {
+  --bn-bullet-marker: "\25AB\FE0E";
+}
+
+.rows
+  :global(
+    [data-content-type="bulletListItem"]
+      ~ .bn-block-group
+      [data-content-type="bulletListItem"]
+      ~ .bn-block-group
+  ) {
+  --bn-bullet-marker: "\25AA\FE0E";
+}
+
+.rows :global(.bn-block-content[data-content-type="bulletListItem"])::before,
+.rows :global(.bn-block-content[data-content-type="numberedListItem"])::before {
+  color: var(--bw-accent);
+}
+
+.rows :global(.bn-block-content[data-content-type="numberedListItem"])::before {
+  font-family: var(--bw-mono-font);
+  font-size: 0.875em;
+}

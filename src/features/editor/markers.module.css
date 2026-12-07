@@ -1,0 +1,44 @@
+/* Paragraph markers in the text (M14-6, D-99): small symbols before the first letter. */
+.markers {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  user-select: none;
+}
+
+.marker {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-signal-soft);
+  color: color-mix(in srgb, var(--bw-signal) 70%, var(--bw-text));
+}
+
+.marker[data-checkable] {
+  background: var(--bw-accent-soft);
+  color: var(--bw-accent);
+  cursor: pointer;
+}
+
+.marker[data-done] {
+  opacity: 0.7;
+}
+
+/* An invisible point where the marker menu opens (the cursor, or the block's handle). */
+.menuAnchor {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.menuKeys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}

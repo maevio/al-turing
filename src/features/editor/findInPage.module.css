@@ -1,0 +1,38 @@
+/* Colors come only from the --bw-* token variables (src/ui/tokens.ts). */
+.hit {
+  background: var(--bw-find-hit);
+  border-radius: var(--bw-radius-sm);
+}
+
+.current {
+  background: var(--bw-find-current);
+}
+
+/* A row of its own above the text (it would hide hits in the first line), sticking to the top while
+   the page scrolls; hits are scrolled to the middle, away from it. */
+.bar {
+  position: sticky;
+  top: var(--bw-space-sm);
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--bw-space-sm);
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bw-text) 12%, transparent);
+}
+
+.count {
+  min-width: 80px;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+}

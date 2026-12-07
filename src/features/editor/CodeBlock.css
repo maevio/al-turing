@@ -1,0 +1,12 @@
+/* Code blocks (ED-12): plate and ink from our tokens instead of the library's own, in the editor and
+   in the read view alike. Colors come only from the --bw-* token variables (src/ui/tokens.ts). A plain
+   stylesheet, not a CSS module: a module imported only for its side effect is left out of the build. */
+.bn-root .bn-block-content[data-content-type="codeBlock"] {
+  background-color: var(--bw-code-plate);
+  color: var(--bw-code-text);
+}
+
+/* The language picker (CodeBlock.ts) in the ink of the code; the library places it and fades it in. */
+.bn-root .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--bw-code-text);
+}

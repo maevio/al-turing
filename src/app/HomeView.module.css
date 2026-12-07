@@ -1,0 +1,308 @@
+/* The start page (M18-3, D-127, D-141): a greeting in the title font beside today's date, then cards
+   as in the brand image – the things one starts with, what was used last, what comes up, the
+   favorites – on a faint light in the accent. Tokens only. */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  max-width: var(--bw-overview-width);
+  margin: 0 auto;
+  padding-top: var(--bw-space-xl);
+  min-width: 0;
+  /* A halo behind the greeting, smaller than the page on every side, so it fades out before the
+     edges of the page instead of ending at them. */
+  background: radial-gradient(
+    45% 170px at 50% 180px,
+    color-mix(in srgb, var(--bw-accent) 12%, transparent),
+    transparent
+  );
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bw-space-xl);
+  margin-bottom: var(--bw-space-sm);
+}
+
+@media (max-width: 760px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  min-width: 0;
+}
+
+.greeting {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-body);
+}
+
+/* A card: the plane of overviews, a hairline, round corners and a breath of shadow. */
+.card,
+.dateCard {
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-xl);
+  background: var(--bw-card);
+  box-shadow: var(--bw-shadow-card);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+  min-width: 0;
+  padding: var(--bw-space-md) var(--bw-space-lg) var(--bw-space-lg);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-sm);
+  min-height: 30px;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-ui);
+  font-weight: 600;
+}
+
+/* Today: weekday and date beside this month in dots. */
+.dateCard {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xl);
+  padding: var(--bw-space-md) var(--bw-space-lg);
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.dateCard:hover {
+  border-color: var(--bw-border-strong);
+}
+
+.dateText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+}
+
+.weekday {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-control);
+  font-weight: 500;
+}
+
+.date {
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-h3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dots {
+  display: grid;
+  grid-template-columns: repeat(7, 6px);
+  gap: var(--bw-space-xs);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bw-border-strong);
+}
+
+.dot[data-when="past"] {
+  background: color-mix(in srgb, var(--bw-text-muted) 55%, transparent);
+}
+
+.dot[data-when="today"] {
+  background: var(--bw-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bw-accent) 30%, transparent);
+}
+
+/* What one starts with: tiles with the sign on a tint of the accent, each with its shortcut. */
+.starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--bw-space-sm);
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bw-space-xs);
+  min-width: 0;
+  padding: var(--bw-space-md);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  background: var(--bw-surface);
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--bw-motion-fast) var(--bw-motion-easing),
+    background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.start:hover {
+  border-color: color-mix(in srgb, var(--bw-accent) 35%, var(--bw-border));
+}
+
+.startIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: var(--bw-space-xs);
+  border-radius: var(--bw-radius-lg);
+  background: var(--bw-accent-soft);
+  color: var(--bw-accent);
+}
+
+.startLabel {
+  max-width: 100%;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.kbd {
+  color: var(--bw-text-muted);
+  font-family: inherit;
+  font-size: var(--bw-font-size-micro);
+  letter-spacing: 0.04em;
+}
+
+.start:focus-visible,
+.dateCard:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 2px;
+}
+
+/* Two columns when there is room: what was used last takes more of it. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--bw-space-lg);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  min-width: 0;
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--bw-accent);
+  font: inherit;
+  font-size: var(--bw-font-size-small);
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-inline: calc(-1 * var(--bw-space-sm));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  min-height: 34px;
+  padding: 0 var(--bw-space-sm);
+  border: none;
+  border-radius: var(--bw-radius-md);
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.row > svg {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.row:hover {
+  background: var(--bw-hover);
+}
+
+.rowTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowPath {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+/* When it was changed, at the end of the row. */
+.rowWhen {
+  flex: none;
+  margin-left: auto;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-control);
+}

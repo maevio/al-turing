@@ -1,0 +1,15 @@
+/* What the component library's controls need beyond their defaults (theme.ts hands these classes
+   to every instance, D-127). Tokens only (src/ui/tokens.ts). */
+
+/* An icon button that cannot be used right now stays a faint icon instead of turning into a grey box. */
+.actionIcon[data-variant="subtle"]:disabled,
+.actionIcon[data-variant="transparent"]:disabled {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.4;
+}
+
+/* Icon buttons answer the pointer with the same veil as rows do. */
+.actionIcon[data-variant="subtle"]:hover:not(:disabled) {
+  background: var(--bw-hover);
+}

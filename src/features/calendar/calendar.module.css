@@ -1,0 +1,433 @@
+/* Colors and spacing come only from the --bw-* token variables (src/ui/tokens.ts), D-92. */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+  min-width: 0;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-md);
+  flex-wrap: wrap;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-h1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* In a collection the page has the big title; the time shown is a smaller heading. */
+.title[data-level="h2"] {
+  font-size: 1.35rem;
+}
+
+.calendar[data-in-collection] {
+  max-width: none;
+  margin: 0;
+}
+
+.legend {
+  margin-top: calc(-1 * var(--bw-space-xs));
+}
+
+.legendEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: 2px var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  font-size: var(--bw-font-size-small);
+  cursor: pointer;
+}
+
+.legendItem[aria-pressed="false"] {
+  color: var(--bw-text-muted);
+  text-decoration: line-through;
+}
+
+/* --dot is a collection's quiet tint; its ring mixes in the text color, so it shows in both themes. */
+.legendDot,
+.listDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dot) 45%, var(--bw-text));
+}
+
+/* The month: weekday names, then six weeks of days. */
+.month {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  overflow: hidden;
+}
+
+.weekday {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  text-align: start;
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.day {
+  height: 96px;
+  padding: var(--bw-space-xs);
+  vertical-align: top;
+  border-right: 1px solid var(--bw-border);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.dayInner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.month tr .day:last-child {
+  border-right: none;
+}
+
+.month tbody tr:last-child .day {
+  border-bottom: none;
+}
+
+.day[data-outside] {
+  background: color-mix(in srgb, var(--bw-backdrop) 35%, transparent);
+}
+
+.dayNumber {
+  align-self: flex-start;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+.day[data-outside] .dayNumber {
+  color: var(--bw-text-muted);
+}
+
+/* Today in the signal color (DESIGN.md: what is special right now). */
+.day[data-today] .dayNumber {
+  background: var(--bw-signal-soft);
+  box-shadow: inset 0 0 0 1.5px var(--bw-signal);
+}
+
+.chip,
+.timed {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bw-space-xs);
+  min-width: 0;
+  padding: 1px var(--bw-space-xs);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: var(--dot);
+  color: var(--bw-text);
+  font: inherit;
+  font-size: var(--bw-font-size-small);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Where a dragged event would land. */
+.day[data-drop],
+.allDayCell[data-drop],
+.dayColumn[data-drop] {
+  background: color-mix(in srgb, var(--bw-accent-soft) 65%, transparent);
+}
+
+.chip[draggable="true"],
+.timed[draggable="true"] {
+  cursor: grab;
+}
+
+/* From a calendar file: read only, drawn as an outline in the calendar's tint. */
+.chip[data-external],
+.timed[data-external] {
+  background: color-mix(in srgb, var(--dot) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dot) 55%, var(--bw-text));
+}
+
+.chip:focus-visible,
+.timed:focus-visible,
+.listRow:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.chipTime {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chipTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.more {
+  padding-inline: var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+/* The week: a head with the days, a row of whole-day events, then the hours. */
+.weekView {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  overflow: hidden;
+}
+
+.weekHead,
+.allDayRow,
+.timeGrid {
+  display: grid;
+  grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+}
+
+.weekHeadDay {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  border-left: 1px solid var(--bw-border);
+}
+
+.weekHeadDay[data-today] {
+  color: var(--bw-text);
+  background: var(--bw-signal-soft);
+}
+
+.allDayRow {
+  border-top: 1px solid var(--bw-border);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.allDayCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px;
+  border-left: 1px solid var(--bw-border);
+  min-width: 0;
+}
+
+.timeScroller {
+  height: 60vh;
+  min-height: 320px;
+  overflow: auto;
+}
+
+.timeGrid {
+  position: relative;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--bw-border) 0,
+    var(--bw-border) 1px,
+    transparent 1px,
+    transparent var(--bw-calendar-hour)
+  );
+}
+
+.hours {
+  position: relative;
+}
+
+.hourLabel {
+  position: absolute;
+  right: var(--bw-space-xs);
+  transform: translateY(-50%);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayColumn {
+  position: relative;
+  border-left: 1px solid var(--bw-border);
+}
+
+.timed {
+  position: absolute;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--dot) 40%, var(--bw-text));
+  padding-left: var(--bw-space-sm);
+}
+
+.nowLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--bw-signal);
+  pointer-events: none;
+}
+
+/* The list: days with their events. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+}
+
+.listDay {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.listDayTitle {
+  margin: 0 0 var(--bw-space-xs);
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.listDayTitle[data-today] {
+  color: var(--bw-accent);
+}
+
+.listRow {
+  display: grid;
+  grid-template-columns: 12px 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border: none;
+  border-radius: var(--bw-radius-md);
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.listRow:hover {
+  background: color-mix(in srgb, var(--bw-accent-soft) 70%, transparent);
+}
+
+.listTime {
+  color: var(--bw-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.listTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.listCollection {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+/* "Anstehend" in the sidebar (M19-4): compact rows under small day labels. */
+.upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: var(--bw-space-xs);
+}
+
+.upcomingDay {
+  padding: var(--bw-space-xs) var(--bw-space-xs) 2px;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+.upcomingRow,
+.upcomingMore {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--bw-space-xs);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.upcomingRow:hover,
+.upcomingMore:hover {
+  background: color-mix(in srgb, var(--bw-accent-soft) 70%, transparent);
+}
+
+.upcomingRow:focus-visible,
+.upcomingMore:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.upcomingTime {
+  flex: none;
+  min-width: 52px;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.upcomingTitle {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.upcomingMore {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.upcomingEmpty {
+  margin: 0;
+  padding: var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}

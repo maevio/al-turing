@@ -1,0 +1,385 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.path {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--bw-font-size-small);
+  overflow-wrap: anywhere;
+  color: var(--bw-text);
+}
+
+.lines {
+  white-space: pre-wrap;
+}
+
+.muted {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.warning {
+  padding: var(--bw-space-sm) var(--bw-space-md);
+  border-left: 3px solid var(--bw-warning);
+  border-radius: var(--bw-radius-sm);
+  background: color-mix(in srgb, var(--bw-warning) 10%, transparent);
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-small);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+}
+
+.row:hover {
+  background: var(--bw-border);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The workspace at the top of the sidebar: the logo of the app, or a picture of the workspace's own on
+   a small tile in the accent or a color of its own (D-129, D-141), the name, a chevron (M18-2, D-127). */
+.switcher {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  min-width: 0;
+  height: var(--bw-control-height);
+  padding: 0 var(--bw-space-sm) 0 var(--bw-space-xs);
+  border-radius: var(--bw-radius-md);
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-ui);
+  transition: background-color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.switcher:hover,
+.switcher[aria-expanded="true"] {
+  background: var(--bw-hover);
+}
+
+.switcher > svg {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.avatar {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-tile, var(--bw-accent));
+  color: var(--bw-tile-text, var(--bw-accent-text));
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-small);
+  font-weight: 700;
+}
+
+.avatar[data-initial]::before {
+  content: attr(data-initial);
+}
+
+.avatar[data-size="large"] {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--bw-radius-lg);
+  font-size: var(--bw-font-size-h3);
+}
+
+.avatar[data-round] {
+  border-radius: 50%;
+}
+
+/* An emoji brings its own colors: a soft tile keeps it readable (D-136). */
+.avatar[data-emoji] {
+  background: var(--bw-tile-soft, var(--bw-accent-soft));
+  font-family: var(--bw-emoji-font);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.avatar[data-image] {
+  overflow: hidden;
+  background: none;
+}
+
+.avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Keeps names aligned with the checked entry. */
+.icon {
+  display: inline-block;
+  width: 14px;
+}
+
+/* Appearance (D-114): choices with an icon before the word, as wide as their words need. */
+.wideChoice {
+  align-self: flex-start;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: 0 var(--bw-space-xs);
+}
+
+/* Customize (D-129): round color swatches; the chosen one carries a ring in the text color and a
+   check, so the choice reads without telling colors apart. */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--bw-swatch);
+  color: var(--bw-swatch-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bw-text) 12%, transparent);
+  transition: transform var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.swatch:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--bw-text);
+  outline-offset: 2px;
+}
+
+.swatch[data-follow] {
+  background: conic-gradient(from 90deg, var(--bw-accent) 0 50%, var(--bw-accent-soft) 50% 100%);
+}
+
+/* The symbols: a scrolling sheet of groups, each a grid of square buttons. */
+.iconSheet {
+  min-width: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-surface);
+}
+
+.iconGroupTitle {
+  margin: var(--bw-space-sm) 0 var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+.iconGroupTitle:first-child {
+  margin-top: 0;
+}
+
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: var(--bw-space-xxs);
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bw-radius-md);
+  background: none;
+  color: var(--bw-text);
+  cursor: pointer;
+  font-family: var(--bw-title-font);
+  font-weight: 700;
+  transition: background-color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.iconButton:hover {
+  background: var(--bw-hover);
+}
+
+.iconButton[data-emoji] {
+  font-family: var(--bw-emoji-font);
+  font-size: var(--bw-font-size-h3);
+  font-weight: 400;
+}
+
+.iconButton > img {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--bw-radius-sm);
+  object-fit: cover;
+}
+
+/* Some 1,900 emoji: groups out of view are laid out only when scrolled to. */
+.emojiGroup {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 400px;
+}
+
+.iconButton[aria-pressed="true"] {
+  background: var(--bw-accent-soft);
+  color: var(--bw-accent);
+  box-shadow: inset 0 0 0 1px var(--bw-accent);
+}
+
+.lookPreview {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+}
+
+/* The profiles of this device, one row each (D-136). */
+.profileList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) 0;
+}
+
+.profileName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Categories on the left, the chosen one on the right (D-134). The height stays the same from category
+   to category, so the dialog does not jump; long categories scroll on their own. */
+.categories {
+  height: min(72vh, 680px);
+  gap: var(--bw-space-lg);
+}
+
+.categoryList {
+  flex: 0 0 auto;
+  min-width: 11rem;
+  overflow-y: auto;
+}
+
+.categoryLabel {
+  text-align: start;
+}
+
+/* Room on both sides: scrolling cuts off at the edge, and the labels under a slider reach a little past it. */
+.category {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding-inline: var(--bw-space-md) var(--bw-space-sm);
+}
+
+/* A narrow window: the categories go above the content, underlined like tabs. The variables are the
+   component library's own; should they change, the categories still work, only the line stays at the side. */
+@media (max-width: 48em) {
+  .categories[data-orientation="vertical"] {
+    --tabs-flex-direction: column;
+    --tabs-list-direction: row;
+    --tabs-list-line-top: unset;
+    --tabs-list-line-bottom: 0;
+    --tabs-list-line-start: 0;
+    --tabs-list-line-end: 0;
+    --tab-border-width: 0 0 var(--tabs-list-border-width) 0;
+    --tab-radius: var(--tabs-radius) var(--tabs-radius) 0 0;
+    height: min(80vh, 680px);
+    gap: var(--bw-space-sm);
+  }
+
+  .categoryList {
+    min-width: 0;
+    overflow: visible;
+  }
+}
+
+/* The size of the window between its buttons, in figures of one width so the buttons stay put. */
+.zoomValue {
+  min-width: 4.5em;
+  font-family: var(--bw-mono-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The overview of the keyboard shortcuts (D-134): the action on the left, its keys on the right. */
+.groupTitle {
+  margin: 0;
+}
+
+.shortcutList {
+  margin: var(--bw-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcutRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bw-space-md);
+  padding: var(--bw-space-xs) 0;
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.shortcutKeys {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--bw-space-xs);
+  max-width: 50%;
+}
+
+.kbd {
+  min-width: 1.75em;
+  padding: 0 var(--bw-space-xxs);
+  border: 1px solid var(--bw-border-strong);
+  border-radius: var(--bw-radius-sm);
+  color: var(--bw-text);
+  font-family: inherit;
+  font-size: var(--bw-font-size-small);
+  text-align: center;
+  white-space: nowrap;
+}

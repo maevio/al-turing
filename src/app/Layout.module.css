@@ -1,0 +1,408 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts).
+   The window frame (D-127, docs/DESIGN.md §4): flat planes that differ by a step of tone and a
+   hairline – the sidebar on the left, beside it the bar above the view, the view and the status bar. */
+.root {
+  display: grid;
+  grid-template-columns: var(--bw-sidebar-width) minmax(0, 1fr);
+  height: 100%;
+  background: var(--bw-paper);
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-ui);
+  transition: grid-template-columns var(--bw-motion-base) var(--bw-motion-easing);
+}
+
+.root[data-sidebar="hidden"] {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+/* While the edge is dragged the width follows the pointer at once, and nothing gets selected. */
+.root[data-resizing] {
+  transition: none;
+  cursor: col-resize;
+  user-select: none;
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bw-sidebar);
+  border-right: 1px solid var(--bw-border);
+}
+
+.sidebar[hidden] {
+  display: none;
+}
+
+/* The edge one drags to change the width: a strip over the hairline that shows under the pointer. */
+.edge {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 2;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: transparent;
+  transition: background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.edge:hover::after,
+.edge:focus-visible::after,
+.root[data-resizing] .edge::after {
+  background: var(--bw-accent);
+}
+
+.edge:focus-visible {
+  outline: none;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bw-paper);
+}
+
+/* The bar above every view: it stays while the view scrolls. */
+.topBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  height: var(--bw-top-bar-height);
+  padding: 0 var(--bw-space-md) 0 var(--bw-space-sm);
+}
+
+/* The path takes the room between the buttons on the left and the view's actions on the right. */
+.path {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: var(--bw-space-xs);
+}
+
+.pathList {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.pathStep {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.pathLink {
+  min-width: 2ch;
+  max-width: 22ch;
+  padding: 2px var(--bw-space-xs);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: var(--bw-text-muted);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background var(--bw-motion-fast) var(--bw-motion-easing),
+    color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.pathLink:hover {
+  background: var(--bw-hover);
+  color: var(--bw-text);
+}
+
+.pathSeparator {
+  flex: none;
+  color: var(--bw-text-muted);
+  opacity: 0.6;
+}
+
+.pathCurrent {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px var(--bw-space-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+/* What the open view offers (a page: favorite, versions), set to the right by the view itself. */
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  margin-left: auto;
+}
+
+/* The view. It scrolls; the bars around it do not. A narrow window gives up some of the margin. */
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--bw-space-lg) var(--bw-content-inset) var(--bw-space-xxxl);
+}
+
+@media (max-width: 860px) {
+  .content {
+    padding-inline: var(--bw-content-inset-narrow);
+  }
+}
+
+/* Tabs (M21-1): a row of their own, only with two or more. The active one is a step lighter. */
+.tabRow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  min-width: 0;
+  height: var(--bw-tab-row-height);
+  padding: 0 var(--bw-space-md) var(--bw-space-xs);
+}
+
+/* A view that fills the window to the pixel (the canvas) needs to know whether the row is there. */
+.root {
+  --bw-tab-row-height: 0px;
+}
+
+.root:has(.tabRow) {
+  --bw-tab-row-height: 30px;
+}
+
+/* The tab list takes the rest of the row: without it, it is only as wide as its tabs' text, so the
+   tabs shrink and cut their titles even when the row has room. */
+.tabs {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: 0 1 200px;
+  min-width: 72px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--bw-radius-md);
+  color: var(--bw-text-muted);
+  transition:
+    background var(--bw-motion-fast) var(--bw-motion-easing),
+    color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.tab:hover {
+  background: var(--bw-hover);
+  color: var(--bw-text);
+}
+
+.tab[data-active] {
+  background: var(--bw-active);
+  color: var(--bw-text);
+  font-weight: 500;
+}
+
+.tabButton {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--bw-space-xs) 0 var(--bw-space-sm);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--bw-font-size-control);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.tabClose {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 3px;
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.tab:hover .tabClose,
+.tab[data-active] .tabClose,
+.tabClose:focus-visible {
+  opacity: 1;
+}
+
+.tabClose:hover {
+  background: var(--bw-active);
+}
+
+.tabButton:focus-visible,
+.tabClose:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+/* Status bar (D-114, D-127): the save state on the left, version and design on the right. */
+.statusBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-md);
+  height: var(--bw-status-bar-height);
+  padding: 0 var(--bw-space-md);
+  border-top: 1px solid var(--bw-border);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.statusStart,
+.statusEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* In a narrow window the save status is cut rather than wrapped out of the bar's height. */
+.statusStart {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.statusEnd {
+  flex: none;
+  gap: var(--bw-space-xs);
+}
+
+.version {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--bw-space-xs);
+  padding: 1px var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+  transition:
+    background var(--bw-motion-fast) var(--bw-motion-easing),
+    color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.version:hover,
+.version[aria-expanded="true"] {
+  background: var(--bw-hover);
+  color: var(--bw-text);
+}
+
+.version:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.versionName {
+  font-family: var(--bw-title-font);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.versionNumber {
+  font-family: var(--bw-mono-font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Development builds carry a small mark, so they are never mistaken for the installed app. */
+.versionEdition {
+  align-self: center;
+  padding: 0 5px;
+  border-radius: var(--bw-radius-sm);
+  background: color-mix(in srgb, var(--bw-warning) 16%, transparent);
+  color: var(--bw-warning);
+  font-family: var(--bw-mono-font);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.versionCard {
+  min-width: 240px;
+}
+
+.versionTitle {
+  margin: 0 0 var(--bw-space-sm);
+  font-family: var(--bw-title-font);
+  font-size: var(--bw-font-size-body);
+  font-weight: 600;
+}
+
+.versionRows {
+  display: grid;
+  gap: var(--bw-space-xs);
+  margin: 0 0 var(--bw-space-md);
+}
+
+.versionRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bw-space-lg);
+  font-size: var(--bw-font-size-small);
+}
+
+.versionRow dt {
+  color: var(--bw-text-muted);
+}
+
+.versionRow dd {
+  margin: 0;
+  font-family: var(--bw-mono-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--bw-text-muted);
+}
+
+/* A translucent frame (D-129): the sidebar lets the window's material show through as far as the
+   setting asks (--bw-frame-cover, set by AppearanceEffects); the view stays opaque, so text on the
+   page always stands on its own paper. */
+:global(:root[data-translucent]) .root {
+  background: transparent;
+}
+
+:global(:root[data-translucent]) .sidebar {
+  background: color-mix(in srgb, var(--bw-sidebar) var(--bw-frame-cover, 100%), transparent);
+}

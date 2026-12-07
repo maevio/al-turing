@@ -1,0 +1,24 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.marker {
+  position: fixed;
+  z-index: 60;
+  height: 4px;
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-accent);
+  pointer-events: none;
+}
+
+/* While a drop would nest, the library's own line (sibling position) is hidden. */
+:global(.bw-nesting) :global(.prosemirror-dropcursor-block) {
+  display: none;
+}
+
+/* While a block is dragged, the formatting toolbar and its positioning wrapper must not cover
+   (and catch) drop positions. */
+:global(.bw-block-drag) :global(.bn-formatting-toolbar) {
+  display: none;
+}
+
+:global(.bw-block-drag) :global([data-floating-ui-focusable]:has(.bn-formatting-toolbar)) {
+  pointer-events: none;
+}

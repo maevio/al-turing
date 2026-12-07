@@ -1,0 +1,49 @@
+/* A date within text (ED-25). Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  padding: 0 var(--bw-space-xs);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-accent-soft);
+  color: var(--bw-text);
+  white-space: nowrap;
+}
+
+.date svg {
+  flex: none;
+  color: var(--bw-accent);
+}
+
+.date[data-invalid] {
+  color: var(--bw-text-muted);
+  font-style: italic;
+}
+
+.target {
+  all: unset;
+  cursor: pointer;
+  border-radius: var(--bw-radius-sm);
+}
+
+/* Stays in its color, so pointing at it does not look like switching it off. */
+.target:hover .date {
+  box-shadow: inset 0 0 0 1px var(--bw-accent);
+}
+
+.target:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.dropdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+  width: min(20rem, 90vw);
+}
+
+.preview {
+  min-height: 1.4em;
+  color: var(--bw-text-muted);
+}

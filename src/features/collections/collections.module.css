@@ -1,0 +1,933 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.page {
+  max-width: var(--bw-overview-width);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+}
+
+.muted {
+  color: var(--bw-text-muted);
+}
+
+/* The frame is as wide as the columns (up to the view's width), so no empty strip trails them. */
+.tableScroll {
+  width: fit-content;
+  max-width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+}
+
+.table {
+  display: block;
+  border-collapse: collapse;
+}
+
+.headerRow {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: block;
+  border-bottom: 1px solid var(--bw-border);
+  background: var(--bw-paper);
+}
+
+.headerLine {
+  display: grid;
+}
+
+.headerCell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+/* The first column stays in sight when the table scrolls sideways (DB-18). */
+.titleHeader,
+.titleCell {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  border-right: 1px solid var(--bw-border);
+  background: var(--bw-paper);
+}
+
+.sortButton {
+  display: flex;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--bw-space-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+.sortButton:hover {
+  background: var(--bw-hover);
+}
+
+.headerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resizeHandle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizeHandle:hover,
+.resizeHandle:focus-visible {
+  background: var(--bw-accent);
+  outline: none;
+}
+
+.rows {
+  position: relative;
+  display: block;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  display: grid;
+  width: 100%;
+  height: var(--bw-table-row-height);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.cell {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  padding: 0 var(--bw-space-xs);
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+/* The search of a view (DB-35): wide enough for a few words, beside the view's actions. */
+.viewSearch {
+  width: 180px;
+}
+
+.placeholder {
+  display: block;
+  width: 200px;
+  height: 8px;
+  margin: 15px var(--bw-space-xs);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-border);
+}
+
+.cellInput {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--bw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.cellInput:focus {
+  background: var(--bw-surface);
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.cellInput[aria-invalid="true"] {
+  outline: 2px solid var(--bw-danger);
+  outline-offset: -2px;
+}
+
+.cellInput::placeholder {
+  color: var(--bw-text-muted);
+}
+
+.cellCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--bw-accent);
+}
+
+.dates {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.allDay {
+  flex: none;
+  margin-inline-start: var(--bw-space-sm);
+}
+
+/* An address or a phone number with the button that opens it (DB-11). */
+.link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.linkOpen {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.hint {
+  flex: none;
+  color: var(--bw-danger);
+  font-size: var(--bw-font-size-small);
+}
+
+.date {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.property {
+  display: grid;
+  grid-template-columns: minmax(160px, 320px) minmax(140px, 180px) auto;
+  justify-content: start;
+  gap: var(--bw-space-xs) var(--bw-space-sm);
+  align-items: center;
+}
+
+.propertyConfig {
+  grid-column: 1 / -1;
+}
+
+.propertyConfig:empty {
+  display: none;
+}
+
+.oldValue {
+  overflow: hidden;
+  flex: 0 1 auto;
+  color: var(--bw-warning);
+  font-size: var(--bw-font-size-small);
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.number {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.numberLine {
+  display: flex;
+  min-width: 0;
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+.barTrack {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-border);
+}
+
+.bar {
+  height: 100%;
+  background: var(--bw-accent);
+}
+
+.picker {
+  display: flex;
+  overflow: hidden;
+  gap: 4px;
+  height: 28px;
+  width: 100%;
+  align-items: center;
+  border-radius: var(--bw-radius-sm);
+}
+
+.picker:hover {
+  background: var(--bw-hover);
+}
+
+.optionRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+.optionEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  align-items: flex-start;
+}
+
+.chip,
+.chipButton {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-option-gray);
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-small);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.chipButton {
+  border: 0;
+  cursor: pointer;
+}
+
+.chip[data-deleted="true"] {
+  background: transparent;
+  color: var(--bw-text-muted);
+  font-style: italic;
+}
+
+/* The phase of a status option (DB-08), in front of its name. */
+.phaseIcon {
+  margin-right: var(--bw-space-xxs);
+  vertical-align: -2px;
+}
+
+.phaseGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-xs);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.phaseLabel {
+  min-width: 72px;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.progress {
+  display: flex;
+  width: min(320px, 100%);
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+}
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-option-gray);
+  cursor: pointer;
+}
+
+.swatch[data-current="true"] {
+  outline: 2px solid var(--bw-accent);
+}
+
+.viewTabs {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.viewTabList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+}
+
+.viewTab {
+  display: flex;
+  padding: 2px var(--bw-space-xs);
+  border: 0;
+  border-radius: var(--bw-radius-sm);
+  background: transparent;
+  color: var(--bw-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  gap: 4px;
+  align-items: center;
+}
+
+.viewTab:hover {
+  background: var(--bw-hover);
+}
+
+.viewTab[aria-selected="true"] {
+  background: var(--bw-active);
+  color: var(--bw-text);
+  font-weight: 600;
+}
+
+.filterOperand {
+  flex: 1;
+  min-width: 120px;
+}
+
+.rowGrip {
+  display: flex;
+  flex: none;
+  color: var(--bw-text-muted);
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rowDropLine {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: var(--bw-accent);
+}
+
+.board {
+  display: flex;
+  overflow-x: auto;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+  padding-bottom: var(--bw-space-xs);
+}
+
+.boardColumn {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 260px;
+  max-height: 70vh;
+  padding: var(--bw-space-xs);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-sidebar);
+  gap: var(--bw-space-xs);
+}
+
+.boardHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+.cards {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  gap: var(--bw-space-xs);
+  list-style: none;
+}
+
+.cardSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--bw-space-xs);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-surface);
+  cursor: grab;
+  gap: 2px;
+  /* WebKit would select the text instead of starting the drag. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cardSlot[data-dragged="true"] .card {
+  opacity: 0.4;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.cardHead {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.cardGrip {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.cardTitle {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardValue {
+  display: flex;
+  overflow: hidden;
+  justify-content: space-between;
+  font-size: var(--bw-font-size-small);
+  gap: var(--bw-space-xs);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.cardChips {
+  display: flex;
+  overflow: hidden;
+  gap: 4px;
+}
+
+.dropLine {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bw-accent);
+}
+
+.openRecord {
+  flex: none;
+}
+
+/* Record titles look like page titles (D-92: the title font for titles). */
+.recordTitle {
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.recordTitle .cellInput {
+  height: 44px;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.recordValues {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  gap: 2px;
+}
+
+.recordValue {
+  display: grid;
+  grid-template-columns: minmax(100px, 180px) minmax(0, 1fr);
+  min-height: 32px;
+  gap: var(--bw-space-sm);
+  align-items: center;
+}
+
+.recordValueName {
+  overflow: hidden;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recordValueCell {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+.richText {
+  display: block;
+  overflow: hidden;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.richText:empty::before {
+  content: "\200b";
+}
+
+/* Above an opened record template: edits only reach records made from it later (D-109). */
+.templateBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-signal-soft);
+}
+
+.templateBarIcon {
+  flex-shrink: 0;
+  color: var(--bw-signal);
+}
+
+.templateBarText {
+  flex: 1;
+  min-width: 12rem;
+  font-size: var(--bw-font-size-small);
+}
+
+.templateList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.templateRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+}
+
+.templateName {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+/* The head of a group in a table and "load more" below it (DB-29). */
+.groupRow {
+  position: absolute;
+  left: 0;
+  display: flex;
+  width: 100%;
+  height: var(--bw-table-row-height);
+  align-items: center;
+  border-bottom: 1px solid var(--bw-border);
+  background: var(--bw-sidebar);
+}
+
+.groupHead {
+  position: sticky;
+  left: 0;
+  display: flex;
+  padding: 0 var(--bw-space-xs);
+  gap: var(--bw-space-xs);
+  align-items: center;
+}
+
+/* The foot of a table (DB-30) stays in sight at the bottom while the rows scroll. */
+.footerRow {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  display: block;
+  border-top: 1px solid var(--bw-border);
+  background: var(--bw-paper);
+}
+
+.footerLine {
+  display: grid;
+  height: var(--bw-table-row-height);
+}
+
+.footerCell {
+  display: flex;
+  min-width: 0;
+}
+
+.footerPinned {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  border-right: 1px solid var(--bw-border);
+  background: var(--bw-paper);
+}
+
+.calcButton {
+  display: flex;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--bw-space-xs);
+  gap: var(--bw-space-xs);
+  align-items: center;
+  justify-content: flex-end;
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+}
+
+.calcButton:hover {
+  background: var(--bw-hover);
+}
+
+/* In a narrow column the name gives way first; the result shortens only once the name is gone. */
+.calcName {
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--bw-text-muted);
+  text-overflow: ellipsis;
+}
+
+.calcValue {
+  overflow: hidden;
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+/* Columns without a calculation stay quiet until the mouse or the keyboard comes by. */
+.calcEmpty {
+  color: var(--bw-text-muted);
+  opacity: 0;
+}
+
+.footerLine:hover .calcEmpty,
+.calcButton:focus-visible .calcEmpty,
+.calcButton[aria-expanded="true"] .calcEmpty {
+  opacity: 1;
+}
+
+/* The list (DB-20): a line per record, like a table without columns. */
+.listScroll {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+}
+
+.list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listLine {
+  position: absolute;
+  left: 0;
+  display: flex;
+  width: 100%;
+  height: var(--bw-table-row-height);
+  padding: 0 var(--bw-space-xs) 0 var(--bw-space-sm);
+  gap: var(--bw-space-sm);
+  align-items: center;
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.listLine:hover {
+  background: var(--bw-hover);
+}
+
+/* The title takes what the values leave, but never less than a few words. */
+.listTitle {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 8rem;
+  padding: 0;
+  gap: var(--bw-space-xs);
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.listTitle:focus-visible {
+  border-radius: var(--bw-radius-sm);
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 2px;
+}
+
+.listTitleText {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listValues {
+  display: flex;
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: var(--bw-space-sm);
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+}
+
+.listValue {
+  overflow: hidden;
+  flex: 0 1 auto;
+  max-width: 14rem;
+  text-overflow: ellipsis;
+}
+
+/* The gallery (DB-22): cards in a grid that fills the width; their size sets how wide they are. */
+.gallery {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--bw-space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
+  list-style: none;
+}
+
+.gallery[data-size="small"] {
+  --card-width: 160px;
+  --picture-height: 90px;
+}
+
+.gallery[data-size="medium"] {
+  --card-width: 220px;
+  --picture-height: 124px;
+}
+
+.gallery[data-size="large"] {
+  --card-width: 300px;
+  --picture-height: 170px;
+}
+
+.galleryCard {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  min-height: 4rem;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-surface);
+}
+
+.galleryCard:hover {
+  background: var(--bw-hover);
+}
+
+.galleryCard:has(.galleryOpen:focus-visible) {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.galleryPicture {
+  display: flex;
+  height: var(--picture-height);
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--bw-border);
+  background: var(--bw-sidebar);
+  color: var(--bw-text-muted);
+}
+
+.galleryPicture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.galleryBody {
+  display: flex;
+  flex-direction: column;
+  padding: var(--bw-space-xs) var(--bw-space-sm) var(--bw-space-sm);
+  gap: var(--bw-space-xxs);
+}
+
+.galleryOpen {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The whole card belongs to the button: a click anywhere on it opens the record. */
+.galleryOpen::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.galleryOpen:focus-visible {
+  outline: none;
+}
+
+/* Above the card's button; it shows when the card is under the mouse or has the focus. */
+.galleryTrash {
+  position: absolute;
+  z-index: 1;
+  top: var(--bw-space-xs);
+  right: var(--bw-space-xs);
+  background: var(--bw-surface);
+  opacity: 0;
+}
+
+.galleryCard:hover .galleryTrash,
+.galleryCard:focus-within .galleryTrash {
+  opacity: 1;
+}

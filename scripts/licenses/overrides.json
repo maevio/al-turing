@@ -1,0 +1,16 @@
+{
+  "$comment": "Manually verified licenses for packages whose metadata is missing or wrong. Every entry needs a reason and a date (D-15).",
+  "packages": {
+    "khroma": {
+      "license": "MIT",
+      "reason": "package.json has no license field; the bundled 'license' file is the MIT license",
+      "verified": "2026-10-27"
+    },
+    "duck": {
+      "license": "BSD-2-Clause",
+      "reason": "package.json says only 'BSD'; the bundled LICENSE file is the two-clause BSD license (dependency of mammoth via lop)",
+      "verified": "2026-11-16"
+    }
+  },
+  "fontPackages": ["@fontsource-variable/space-grotesk", "@fontsource/ibm-plex-mono"]
+}

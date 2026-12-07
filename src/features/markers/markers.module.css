@@ -1,0 +1,28 @@
+/* Managing markers (M14-6): a grid of symbols to choose from. */
+.symbolGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 32px);
+  gap: 2px;
+}
+
+.symbolItem {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.symbolItem[data-chosen] {
+  background: var(--bw-accent-soft);
+}
+
+/* Switches and buttons keep their width; the name field gives way in narrow windows. */
+.fixed {
+  flex-shrink: 0;
+}
+
+.newRow {
+  padding-top: var(--bw-space-xs);
+  border-top: 1px solid var(--bw-border);
+}

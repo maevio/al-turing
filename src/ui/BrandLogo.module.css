@@ -1,0 +1,15 @@
+/* The triangle is wider than high and leaves a little air above and below, so it is drawn a little
+   larger than a letter tile to look as large (D-141). */
+.logo {
+  flex: none;
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  user-select: none;
+}
+
+.logo[data-size="large"] {
+  width: 48px;
+  height: 48px;
+}

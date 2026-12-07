@@ -1,0 +1,74 @@
+/* Colors and spacing come only from the --bw-* token variables (src/ui/tokens.ts). */
+.panel {
+  margin-top: var(--bw-space-xl);
+  margin-inline: var(--bw-editor-gutter);
+  padding-top: var(--bw-space-lg);
+  border-top: 1px solid var(--bw-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+}
+
+.heading {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+}
+
+.page {
+  align-self: flex-start;
+  font-weight: 600;
+  color: var(--bw-text);
+}
+
+.path {
+  color: var(--bw-text-muted);
+  font-weight: 400;
+}
+
+.place {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  color: var(--bw-text);
+}
+
+.place:hover,
+.page:hover {
+  background: var(--bw-border);
+}
+
+.link {
+  color: var(--bw-accent);
+  font-weight: 600;
+}
+
+.mention {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bw-space-md);
+}
+
+/* The page and its excerpt take the room; the button stays at the right edge. */
+.mention > .source {
+  flex: 1;
+}
+
+.excerpt {
+  flex: 1;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.problem {
+  color: var(--bw-danger);
+  font-size: var(--bw-font-size-small);
+}

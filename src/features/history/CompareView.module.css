@@ -1,0 +1,99 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+}
+
+.summary {
+  padding: 0 var(--bw-space-sm);
+  color: var(--bw-text-muted);
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  background: var(--bw-surface);
+  border-bottom: 1px solid var(--bw-border);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  text-align: left;
+}
+
+.cell {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-bottom: 1px solid var(--bw-border);
+  vertical-align: top;
+}
+
+.cell + .cell {
+  border-left: 1px solid var(--bw-border);
+}
+
+tr[data-status="removed"] .cell[data-side="before"] {
+  background: var(--bw-diff-removed);
+}
+
+tr[data-status="added"] .cell[data-side="after"] {
+  background: var(--bw-diff-added);
+}
+
+tr[data-status="changed"] .cell,
+tr[data-status="moved"] .cell {
+  box-shadow: inset 3px 0 0 var(--bw-warning);
+}
+
+.block {
+  padding-left: calc(var(--depth, 0) * var(--bw-space-lg));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+}
+
+.type {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.status {
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text del {
+  background: var(--bw-diff-removed);
+  text-decoration: line-through;
+}
+
+.text ins {
+  background: var(--bw-diff-added);
+  text-decoration: underline;
+}
+
+.empty {
+  color: var(--bw-text-muted);
+  font-style: italic;
+}
+
+.folded {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-bottom: 1px solid var(--bw-border);
+  text-align: center;
+}

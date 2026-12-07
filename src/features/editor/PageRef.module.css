@@ -1,0 +1,28 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.pageRef {
+  /* A button that reads like a link inside the text. */
+  font: inherit;
+  border: none;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: 0 var(--bw-space-xs);
+  border-radius: var(--bw-radius-sm);
+  color: var(--bw-accent);
+  text-decoration: underline;
+  text-decoration-color: var(--bw-border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pageRef:hover {
+  background: var(--bw-border);
+}
+
+.pageRef[data-state="trashed"],
+.pageRef[data-state="missing"] {
+  color: var(--bw-text-muted);
+  text-decoration: line-through;
+  cursor: default;
+}

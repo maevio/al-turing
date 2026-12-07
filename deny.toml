@@ -1,0 +1,60 @@
+# cargo-deny configuration (docs/DECISIONS.md D-15).
+# Keep [licenses].allow in sync with scripts/licenses/policy.mjs; scripts/licenses/policy.test.mjs checks that.
+
+[graph]
+all-features = false
+# Only the platforms the app is built for (D-15): crates that other targets pull in (e.g. the CDLA root
+# certificates rustls-platform-verifier uses on WebAssembly only, D-115) never reach a build of the app.
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+]
+
+[advisories]
+# Vulnerabilities always fail. "Unmaintained" only fails for our direct dependencies; deep transitive cases
+# (e.g. proc-macro-error in Tauri's Linux GTK bindings) are upstream's job (D-30).
+unmaintained = "workspace"
+ignore = [
+  # chrono and chrono-tz were declared unmaintained in November 2026; no known vulnerability, and rrule (recurring
+  # events) depends on them. Replacing them is its own task (D-130).
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; replacement planned (D-130)" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, no vulnerability; replacement planned (D-130)" },
+]
+
+[licenses]
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "MPL-2.0",
+  "Zlib",
+  "0BSD",
+  "CC0-1.0",
+  "Unlicense",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "BSL-1.0",
+]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
+
+[licenses.private]
+# Our own crates are proprietary and never published (D-27).
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -1,0 +1,165 @@
+/* The page fills the view exactly: the surface scrolls itself, the page never does. The sums
+   follow the window frame (Layout.module.css): the bar above the view, the row of tabs when there
+   is one, the status bar, and the view's padding above and below. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+  height: calc(
+    100vh -
+    var(--bw-top-bar-height) -
+    var(--bw-tab-row-height, 0px) -
+    var(--bw-status-bar-height) -
+    var(--bw-space-lg) -
+    var(--bw-space-xxxl)
+  );
+  min-height: 320px;
+}
+
+.surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  overflow: hidden;
+}
+
+.preview {
+  position: relative;
+  height: 60vh;
+}
+
+/* What Excalidraw offers beyond the canvas: its menu, library, help and more tools lead to its files,
+   its website or online services, none of which belong here. */
+.surface :global(.excalidraw .main-menu-trigger),
+.surface :global(.excalidraw .default-sidebar-trigger),
+.surface :global(.excalidraw .help-icon),
+.surface :global(.excalidraw .App-toolbar__extra-tools-trigger),
+.preview :global(.excalidraw .main-menu-trigger),
+.preview :global(.excalidraw .default-sidebar-trigger),
+.preview :global(.excalidraw .help-icon),
+.surface :global(.excalidraw label:has(input[data-testid="toolbar-text"])) {
+  display: none;
+}
+
+.input[data-style-panel="hidden"] :global(.excalidraw .selected-shape-actions),
+.input[data-style-panel="hidden"] :global(.excalidraw .App-menu__left) {
+  display: none;
+}
+
+/* Pens, eraser and lasso, in the free middle of Excalidraw's lower edge. */
+.palette {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bw-space-md);
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  margin: 0;
+  padding: var(--bw-space-xs);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  background: var(--bw-surface);
+}
+
+.paletteGap {
+  width: 1px;
+  align-self: stretch;
+  margin-inline: var(--bw-space-xs);
+  background: var(--bw-border);
+}
+
+.penDot {
+  display: block;
+  border-radius: 50%;
+}
+
+.penSettings {
+  width: 200px;
+}
+
+.penColors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-xs);
+}
+
+.lasso {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.lasso polygon {
+  fill: var(--bw-accent);
+  fill-opacity: 0.08;
+  stroke: var(--bw-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+/* Text containers: the same look with and without the editor. */
+/* Excalidraw draws on a transparent background; behind it lies the page with its pattern (D-110),
+   which CanvasSurface sets from canvasBackground.ts as the view scrolls and zooms. */
+.input {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bw-surface);
+}
+
+/* Text on a canvas is content: it is set in the size of a page, not of the interface. */
+.container {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-body);
+}
+
+.staticContainer {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  min-height: var(--bw-space-xl);
+}
+
+.staticLine {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  margin: 0;
+  padding-block: calc(var(--bw-space-xs) - 1px);
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.staticLine[data-kind="heading"] {
+  font-weight: 700;
+}
+
+.staticLine[data-kind="heading"][data-level="1"] {
+  font-size: 1.6em;
+}
+
+.staticLine[data-kind="heading"][data-level="2"] {
+  font-size: 1.3em;
+}
+
+.zoomActions {
+  display: flex;
+  gap: var(--bw-space-xs);
+  pointer-events: auto;
+}
+
+.checkSpace {
+  display: inline-block;
+  width: 14px;
+}

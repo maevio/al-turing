@@ -1,0 +1,198 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts).
+   The command palette and the search through all text (D-127): a field without a frame at the top,
+   the list below it, rows one walks with the arrow keys. */
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  padding: 0 var(--bw-space-lg);
+  border-bottom: 1px solid var(--bw-border);
+  color: var(--bw-text-muted);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  font-size: var(--bw-font-size-body);
+}
+
+.input::placeholder {
+  color: var(--bw-text-muted);
+}
+
+/* The filters of the search (SR-07): a quiet row under the field. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-sm);
+  margin: 0;
+  padding: var(--bw-space-sm) var(--bw-space-lg);
+  border: none;
+  border-bottom: 1px solid var(--bw-border);
+  min-width: 0;
+}
+
+/* The three share the row; in a very narrow window they wrap instead of cutting their text. */
+.filter {
+  flex: 1 1 0;
+  min-width: 8rem;
+}
+
+/* A filter that narrows the search: framed in the accent color. */
+.filterActive input {
+  border-color: var(--bw-accent);
+  color: var(--bw-text);
+}
+
+/* No hits with filters set: the way back to all pages right there. */
+.filteredEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding-bottom: var(--bw-space-sm);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  max-height: min(56vh, 480px);
+  padding: var(--bw-space-sm);
+  overflow: auto;
+}
+
+/* The name of a group, in the typewriter face like the headings of the sidebar. */
+.heading {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-micro);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.option,
+.hit {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  min-height: 34px;
+  padding: 0 var(--bw-space-sm);
+  border-radius: var(--bw-radius-md);
+  cursor: pointer;
+}
+
+.option > svg {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+/* The row the arrow keys or the pointer are on. */
+.option[aria-selected="true"],
+.hit[aria-selected="true"] {
+  background: var(--bw-active);
+}
+
+.option[aria-selected="true"] > svg {
+  color: var(--bw-accent);
+}
+
+.optionTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.path {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.kbd {
+  flex: none;
+  margin-left: auto;
+  color: var(--bw-text-muted);
+  font-family: inherit;
+  font-size: var(--bw-font-size-micro);
+  letter-spacing: 0.04em;
+}
+
+/* A hit in the text: title and path on one line, the excerpt below. */
+.hit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bw-space-xxs);
+  padding-block: var(--bw-space-sm);
+}
+
+.hitHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bw-space-md);
+  min-width: 0;
+}
+
+.mark {
+  color: var(--bw-accent);
+  font-weight: 600;
+}
+
+.excerpt {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-control);
+  overflow-wrap: anywhere;
+}
+
+.none,
+.error {
+  margin: 0;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-control);
+}
+
+.error {
+  color: var(--bw-danger);
+}
+
+/* The last row hands the words on to the search through all text; a line sets it apart. */
+.textRow {
+  padding-top: var(--bw-space-xs);
+  border-top: 1px solid var(--bw-border);
+}
+
+.foot {
+  display: flex;
+  gap: var(--bw-space-lg);
+  padding: var(--bw-space-sm) var(--bw-space-lg);
+  border-top: 1px solid var(--bw-border);
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-micro);
+}
+
+.foot .kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  margin: 0 var(--bw-space-xxs) 0 0;
+  padding: 0 3px;
+  border: 1px solid var(--bw-border-strong);
+  border-radius: 3px;
+  vertical-align: middle;
+}

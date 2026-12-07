@@ -1,0 +1,97 @@
+/* The marker overview (M14-7, NAV-21): a list on the sheet, like the start page. Tokens only. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  max-width: var(--bw-overview-width);
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-h1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.hint {
+  margin: 0;
+  color: var(--bw-text-muted);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  margin: 0 0 var(--bw-space-xs);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  color: var(--bw-text-muted);
+}
+
+.count {
+  font-weight: 400;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+}
+
+.row:hover {
+  background: var(--bw-hover);
+}
+
+.marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--bw-signal) 70%, var(--bw-text));
+}
+
+.jump {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.context {
+  overflow-wrap: anywhere;
+}
+
+.row[data-done] .context {
+  color: var(--bw-text-muted);
+  text-decoration: line-through;
+}
+
+.link {
+  text-decoration: underline;
+  text-decoration-color: var(--bw-border-strong);
+}
+
+.where {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}

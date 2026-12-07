@@ -1,0 +1,33 @@
+[package]
+name = "notiz-app"
+description = "Thin Tauri shell around notiz-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# The _lib suffix keeps the library name distinct from the binary (needed on Windows).
+name = "notiz_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+notiz-core = { path = "../crates/notiz-core" }
+tauri = { version = "2.12.5", features = [] }
+# With deep-link: a link opened while the app runs is handed to the running app (D-107).
+tauri-plugin-single-instance = { version = "2.4.5", features = ["deep-link"] }
+tauri-plugin-deep-link = "2.4.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-opener = "2.5.5"
+tauri-plugin-dialog = "2.7.3"
+# ENIGMA: copying a secret without a detour through the webview, and clearing it again.
+arboard = { version = "3.7.0", default-features = false }
+zeroize = "1.9.1"
+
+[lints]
+workspace = true

@@ -1,0 +1,77 @@
+/* Formulas (ED-16). Colors and sizes come from the --bw-* token variables (src/ui/tokens.ts). */
+.target {
+  all: unset;
+  cursor: pointer;
+  border-radius: var(--bw-radius-sm);
+  max-width: 100%;
+}
+
+.target:hover {
+  background: var(--bw-surface);
+}
+
+.target:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.drawn :global(.katex) {
+  font-size: 1.1em;
+}
+
+.drawn :global(.katex-display) {
+  margin: var(--bw-space-xs) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.source {
+  font-family: var(--bw-mono-font);
+  font-size: 0.9em;
+}
+
+.empty {
+  color: var(--bw-text-muted);
+  font-style: italic;
+}
+
+.failed {
+  text-decoration: underline wavy var(--bw-danger);
+  text-underline-offset: 3px;
+}
+
+.failed[data-display] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+  text-decoration: none;
+}
+
+.message {
+  color: var(--bw-danger);
+  font-size: var(--bw-font-size-small);
+}
+
+.dropdown {
+  width: min(32rem, 90vw);
+}
+
+.input {
+  font-family: var(--bw-mono-font);
+}
+
+.hint {
+  margin-top: var(--bw-space-xs);
+  color: var(--bw-text-muted);
+}
+
+.block {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-block: var(--bw-space-xs);
+}
+
+.inline {
+  display: inline;
+}

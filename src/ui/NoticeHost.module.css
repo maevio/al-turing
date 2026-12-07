@@ -1,0 +1,20 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.host {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bw-status-bar-height) + var(--bw-space-md));
+  transform: translateX(-50%);
+  z-index: 400;
+  pointer-events: none;
+}
+
+.notice {
+  margin: 0;
+  max-width: min(90vw, 520px);
+  padding: var(--bw-space-sm) var(--bw-space-lg);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-surface);
+  box-shadow: var(--bw-shadow-pop);
+  pointer-events: auto;
+}

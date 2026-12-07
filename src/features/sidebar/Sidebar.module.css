@@ -1,0 +1,541 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts).
+   The sidebar (D-127, D-141, docs/DESIGN.md §5): quiet rows of one height; the pointer lays a veil
+   on a row, and the one that is open stands on a soft pill in the accent. */
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  height: var(--bw-top-bar-height);
+  padding: 0 var(--bw-space-sm);
+}
+
+.searchBar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--bw-space-sm) var(--bw-space-sm);
+}
+
+/* Everything between the search field and the foot scrolls as one, so a short window squeezes nothing. */
+.scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  padding: var(--bw-space-xxs) var(--bw-space-sm) var(--bw-space-sm);
+  overflow: auto;
+}
+
+/* The start page and the entries one arranges (D-131). Entries of one group stand together; between
+   groups a little room, around the lists as much as between the sections below. */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--bw-radius-md);
+}
+
+/* A list with nothing in it ("Anstehend" before the calendar is used) takes no room. */
+.item:empty {
+  display: none;
+}
+
+.item[data-gap="small"] {
+  margin-top: var(--bw-space-sm);
+}
+
+.item[data-gap="large"] {
+  margin-top: var(--bw-space-lg);
+}
+
+.item[data-dragging] {
+  opacity: 0.5;
+}
+
+/* Where the context menu of an entry opens: the pointer, or below the entry from the keyboard. */
+.menuAnchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The search looks like the field it leads to: one click or Cmd/Ctrl+K opens the command palette. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  height: var(--bw-control-height);
+  padding: 0 var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-card);
+  color: var(--bw-text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--bw-motion-fast) var(--bw-motion-easing),
+    color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.search:hover {
+  border-color: var(--bw-border-strong);
+  color: var(--bw-text);
+}
+
+.navRow,
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  width: 100%;
+  height: var(--bw-row-height);
+  padding: 0 var(--bw-space-sm);
+  border: none;
+  border-radius: var(--bw-radius-md);
+  background: none;
+  color: var(--bw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+/* Rows of the tree are packed a little closer: arrow, sign, title, menu. */
+.row {
+  gap: var(--bw-space-xs);
+  padding-right: var(--bw-space-xs);
+}
+
+.navRow > svg,
+.row > svg {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.navRow:hover,
+.row:hover {
+  background: var(--bw-hover);
+}
+
+/* What is open: a pill in the tint of the accent, firmer type, the sign in the accent. */
+.navRow[aria-current="page"],
+.row[aria-current="page"],
+.row[aria-selected="true"] {
+  background: var(--bw-accent-soft);
+  font-weight: 500;
+}
+
+.navRow[aria-current="page"] > svg,
+.row[aria-current="page"] > svg,
+.row[aria-selected="true"] > svg {
+  color: var(--bw-accent);
+}
+
+/* A hairline in the accent around the pill; drawn on its own layer so the drop markers of the tree,
+   which use the row's shadow, still show on the open page. */
+.navRow[aria-current="page"]::before,
+.row[aria-current="page"]::before,
+.row[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bw-accent) 24%, transparent);
+  pointer-events: none;
+}
+
+.navRow:focus-visible,
+.row:focus-visible,
+.search:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A shortcut beside its command: there for whoever looks for it, out of the way otherwise. */
+.kbd {
+  flex: none;
+  color: var(--bw-text-muted);
+  font-family: inherit;
+  font-size: var(--bw-font-size-micro);
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transition: opacity var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+/* In the search field the shortcut always shows, on a small key as on the keyboard. */
+.search .kbd {
+  padding: 1px var(--bw-space-xs);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-sm);
+  line-height: 1.4;
+  opacity: 1;
+}
+
+.navRow:hover .kbd,
+.navRow:focus-visible .kbd {
+  opacity: 1;
+}
+
+/* The calendar's sign: a square of the tape with today's day written in it. */
+.dayCell {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--bw-text-muted);
+  border-radius: 3px;
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.navRow[aria-current="page"] .dayCell {
+  border-color: var(--bw-accent);
+  color: var(--bw-accent);
+}
+
+/* The page tree. */
+.tree {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  color: var(--bw-text-muted);
+}
+
+.title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.untitled {
+  color: var(--bw-text-muted);
+}
+
+.actions {
+  opacity: 0;
+  color: var(--bw-text-muted);
+}
+
+.row:hover .actions,
+.row:focus-within .actions,
+.row[aria-selected="true"] .actions {
+  opacity: 1;
+}
+
+/* Drop markers while dragging a page (NAV-12). */
+.dropBefore {
+  box-shadow: inset 0 2px 0 var(--bw-accent);
+}
+
+.dropAfter {
+  box-shadow: inset 0 -2px 0 var(--bw-accent);
+}
+
+.dropInside {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-top: 1px solid var(--bw-border);
+}
+
+/* A part of the sidebar under a heading that folds it away (M18-2). The heading is a label in the
+   typewriter face, small and in capitals – the one place the machine's own voice shows. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.sectionGrow,
+.sectionGrow > .sectionBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The page tree keeps room for several rows. In a short window the middle of the sidebar scrolls
+   instead of squeezing the tree to nothing. */
+.sectionGrow {
+  min-height: 12rem;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  min-height: 24px;
+}
+
+.sectionHeading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  height: 24px;
+  padding: 0 var(--bw-space-sm);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-micro);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.sectionHeading:hover {
+  color: var(--bw-text);
+}
+
+.sectionHeading:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+/* The arrow says "this folds"; it only needs to be seen when one is about to use it or it is folded. */
+.sectionChevron {
+  order: 2;
+  opacity: 0;
+  transition:
+    transform var(--bw-motion-fast) var(--bw-motion-easing),
+    opacity var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.sectionChevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.sectionHead:hover .sectionChevron,
+.sectionHeading:focus-visible .sectionChevron,
+.sectionChevron[data-open="false"] {
+  opacity: 1;
+}
+
+.sectionCount {
+  order: 3;
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* What a section offers beside its heading; shown with the pointer over the section or the focus in it. */
+.sectionActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.section:hover .sectionActions,
+.sectionActions:focus-within {
+  opacity: 1;
+}
+
+.empty {
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  font-size: var(--bw-font-size-control);
+}
+
+/* Favorites (NAV-06). */
+.favorites {
+  display: flex;
+  flex-direction: column;
+}
+
+.favoriteList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.favoriteList .row {
+  gap: var(--bw-space-sm);
+}
+
+.favoriteTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Areas (M20-1): a tile with the area's symbol on its tint, the icon in a darker mix of it. */
+.areaTile {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--bw-radius-sm);
+  background: var(--area);
+  color: color-mix(in srgb, var(--area) 30%, var(--bw-text));
+}
+
+.areaRow .title {
+  font-weight: 600;
+}
+
+.areaRow[data-hidden] {
+  opacity: 0.55;
+}
+
+.hiddenAreas {
+  align-self: flex-start;
+  margin: 2px 0 var(--bw-space-xs) var(--bw-space-xs);
+  padding: 2px var(--bw-space-xs);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: var(--bw-text-muted);
+  font: inherit;
+  font-size: var(--bw-font-size-small);
+  cursor: pointer;
+}
+
+.hiddenAreas:hover {
+  background: var(--bw-hover);
+}
+
+.hiddenAreas:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+/* The choices in the area dialog: swatches and symbols as radio buttons. */
+.areaChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-xs);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.areaChoices legend {
+  margin-bottom: var(--bw-space-xs);
+}
+
+.areaSwatch,
+.areaSymbol {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--bw-radius-md);
+  cursor: pointer;
+}
+
+.areaSwatch {
+  background: var(--area);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--area) 50%, var(--bw-text));
+}
+
+.areaSymbol {
+  color: var(--bw-text);
+  box-shadow: inset 0 0 0 1px var(--bw-border);
+}
+
+.areaSwatch input,
+.areaSymbol input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.areaSwatch:has(input:checked),
+.areaSymbol:has(input:checked) {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.areaSwatch:has(input:focus-visible),
+.areaSymbol:has(input:focus-visible) {
+  outline: 2px dashed var(--bw-accent);
+  outline-offset: 2px;
+}
+
+/* The list of entries in the settings (D-131). */
+.itemSettings {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--bw-space-xxs) 0;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  list-style: none;
+}
+
+.itemSetting {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  min-height: var(--bw-row-height);
+  padding: 0 var(--bw-space-xs) 0 var(--bw-space-sm);
+}
+
+.itemSetting + .itemSetting {
+  border-top: 1px solid var(--bw-border);
+}
+
+.itemSettingLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.itemSettingsReset {
+  align-self: flex-start;
+}

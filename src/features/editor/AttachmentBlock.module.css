@@ -1,0 +1,49 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  width: 100%;
+  padding: var(--bw-space-sm) var(--bw-space-md);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background: var(--bw-surface);
+}
+
+.icon {
+  flex: none;
+  color: var(--bw-text-muted);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facts {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.problem {
+  color: var(--bw-danger);
+}
+
+.problem[data-unsafe="true"] {
+  color: var(--bw-warning);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--bw-space-xs);
+}

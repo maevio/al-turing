@@ -1,0 +1,72 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts).
+   The cover of a page (ED-35): a band across the whole view, over its margins up to the bar above
+   (Layout.module.css, .content); in a small window it takes less height. */
+.cover {
+  position: relative;
+  height: min(var(--bw-cover-height), 30vh);
+  margin: calc(-1 * var(--bw-space-lg)) calc(-1 * var(--bw-content-inset)) var(--bw-space-lg);
+  overflow: hidden;
+  background: var(--bw-sidebar);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+/* The same width as the view's margin there. */
+@media (max-width: 860px) {
+  .cover {
+    margin-inline: calc(-1 * var(--bw-content-inset-narrow));
+  }
+}
+
+/* Beside a view (a record's peek) the band stays inside the panel. */
+.cover[data-inset] {
+  margin: 0 0 var(--bw-space-md);
+  border-radius: var(--bw-radius-md);
+}
+
+.cover[data-dragging] {
+  cursor: grabbing;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* Changing, moving and removing: calm until the pointer or the focus is on the cover. */
+.actions {
+  position: absolute;
+  right: var(--bw-space-md);
+  bottom: var(--bw-space-md);
+  display: flex;
+  gap: var(--bw-space-xs);
+  opacity: 0;
+  transition: opacity var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.cover:hover .actions,
+.cover:focus-within .actions {
+  opacity: 1;
+}
+
+.position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bw-control-height);
+  height: var(--bw-control-height);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-surface);
+  color: var(--bw-text);
+  cursor: ns-resize;
+}
+
+.position:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 2px;
+}

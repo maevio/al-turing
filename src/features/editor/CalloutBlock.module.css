@@ -1,0 +1,125 @@
+/* The notice box (ED-09). Colors and sizes come from the --bw-* token variables (src/ui/tokens.ts).
+   The editor draws a block and its sub-blocks in one element (.bn-block), so the box is drawn there.
+   The block's own content stands in it directly (read view) or inside the wrapper of a React block
+   (editor); the kind is on the content unless it is the default. */
+:global(.bn-block):has(> [data-content-type="callout"], > * > [data-content-type="callout"]) {
+  --callout-box: var(--bw-callout-note);
+  --callout-ink: var(--bw-callout-note-ink);
+  margin-block: var(--bw-space-xs);
+  padding: var(--bw-space-xs) var(--bw-space-md);
+  border-radius: var(--bw-radius-md);
+  background: var(--callout-box);
+}
+
+:global(.bn-block):has(
+  > [data-content-type="callout"][data-kind="tip"],
+  > * > [data-content-type="callout"][data-kind="tip"]
+) {
+  --callout-box: var(--bw-callout-tip);
+  --callout-ink: var(--bw-callout-tip-ink);
+}
+
+:global(.bn-block):has(
+  > [data-content-type="callout"][data-kind="important"],
+  > * > [data-content-type="callout"][data-kind="important"]
+) {
+  --callout-box: var(--bw-callout-important);
+  --callout-ink: var(--bw-callout-important-ink);
+}
+
+:global(.bn-block):has(
+  > [data-content-type="callout"][data-kind="warning"],
+  > * > [data-content-type="callout"][data-kind="warning"]
+) {
+  --callout-box: var(--bw-callout-warning);
+  --callout-ink: var(--bw-callout-warning-ink);
+}
+
+:global(.bn-block):has(
+  > [data-content-type="callout"][data-kind="caution"],
+  > * > [data-content-type="callout"][data-kind="caution"]
+) {
+  --callout-box: var(--bw-callout-caution);
+  --callout-ink: var(--bw-callout-caution-ink);
+}
+
+/* The sub-blocks line up with the box's text, after the symbol; the box already shows that they
+   belong to it, so the line of nested blocks is left out. */
+:global(.bn-block-group)
+  :global(.bn-block):has(> [data-content-type="callout"], > * > [data-content-type="callout"])
+  > :global(.bn-block-group) {
+  margin-left: calc(var(--callout-symbol) + var(--bw-space-sm));
+}
+
+:global(.bn-block-group)
+  :global(.bn-block):has(> [data-content-type="callout"], > * > [data-content-type="callout"])
+  > :global(.bn-block-group)
+  > :global(.bn-block-outer):not([data-prev-depth-changed])::before {
+  border-left: none;
+}
+
+:global(.bn-block):has(> [data-content-type="callout"], > * > [data-content-type="callout"]) {
+  --callout-symbol: 18px;
+}
+
+.callout {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+  min-width: 0;
+}
+
+/* As high as the first line, so the symbol stands beside it whatever the text size. */
+.symbol {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--callout-symbol);
+  height: 1.5em;
+  color: var(--callout-ink);
+  user-select: none;
+}
+
+.symbolButton {
+  display: flex;
+  border-radius: var(--bw-radius-sm);
+  color: inherit;
+  cursor: pointer;
+}
+
+.symbolButton:hover,
+.symbolButton[data-expanded] {
+  background: var(--bw-hover);
+}
+
+.symbolButton:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.menuSymbol[data-kind="note"] {
+  color: var(--bw-callout-note-ink);
+}
+
+.menuSymbol[data-kind="tip"] {
+  color: var(--bw-callout-tip-ink);
+}
+
+.menuSymbol[data-kind="important"] {
+  color: var(--bw-callout-important-ink);
+}
+
+.menuSymbol[data-kind="warning"] {
+  color: var(--bw-callout-warning-ink);
+}
+
+.menuSymbol[data-kind="caution"] {
+  color: var(--bw-callout-caution-ink);
+}

@@ -1,0 +1,134 @@
+/* The text in the middle column, the outline (NAV-17) in the right one; the left one keeps the text
+   centered. Without room beside the text both margins are empty and the text takes the width. */
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--bw-reading-width)) minmax(0, 1fr);
+}
+
+/* With the outline beside it the right column keeps at least the outline's width: until both
+   margins have that room, the text moves left rather than giving up its width. */
+.frame[data-outline] {
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, var(--bw-reading-width))
+    minmax(var(--bw-outline-width), 1fr);
+}
+
+.page {
+  grid-column: 2;
+  min-width: 0;
+}
+
+/* Title and actions line up with the text of the blocks below. */
+.header {
+  padding-inline: var(--bw-editor-gutter);
+}
+
+/* The outline of the page (NAV-17): headings to jump to, the current one marked by the head. */
+.outlineColumn {
+  grid-column: 3;
+  min-width: 0;
+}
+
+.outline {
+  position: sticky;
+  top: 0;
+  /* At the narrowest room the column is exactly as wide as the outline; the gap to the text lies
+     inside that width so nothing reaches past the margin. */
+  width: min(var(--bw-outline-width), 100%);
+  max-height: calc(
+    100vh -
+    var(--bw-top-bar-height) -
+    var(--bw-status-bar-height) -
+    var(--bw-space-xxxl)
+  );
+  padding: var(--bw-space-xs) 0 0 var(--bw-space-lg);
+  overflow: auto;
+}
+
+.outlineHeading {
+  padding: 0 var(--bw-space-sm) var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-micro);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.outlineList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outlineEntry {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: var(--bw-space-xxs) var(--bw-space-sm);
+  border: none;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: var(--bw-text-muted);
+  font: inherit;
+  font-size: var(--bw-font-size-control);
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    color var(--bw-motion-fast) var(--bw-motion-easing),
+    background-color var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+/* Long headings end after two lines; the whole text is in the page. */
+.outlineText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.outlineEntry[data-depth="1"] {
+  padding-left: calc(var(--bw-space-sm) + var(--bw-space-md));
+}
+
+.outlineEntry[data-depth="2"] {
+  padding-left: calc(var(--bw-space-sm) + 2 * var(--bw-space-md));
+}
+
+.outlineEntry:hover {
+  background: var(--bw-hover);
+  color: var(--bw-text);
+}
+
+.outlineEntry:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: -2px;
+}
+
+/* Where the reader is: firmer type and the head pointing at it, as in the sidebar. */
+.outlineEntry[aria-current="location"] {
+  color: var(--bw-text);
+  font-weight: 500;
+}
+
+.outlineEntry[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(var(--bw-space-xxs) + 0.675em - 4px);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--bw-accent);
+}
+
+/* The same list as a menu in a narrower window. */
+.outlineMenu {
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--bw-space-xs);
+}

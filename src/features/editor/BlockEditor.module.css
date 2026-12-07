@@ -1,0 +1,183 @@
+/* Colors come only from the --bw-* token variables (src/ui/tokens.ts). */
+.editor :global(a[data-inline-content-type="link"]) {
+  color: var(--bw-accent);
+  text-underline-offset: 3px;
+}
+
+/* Page text in the typeface and size chosen on this device (D-134), in place of the library's own.
+   Text on a canvas (.embedded) keeps its look, so a drawing stays as it was laid out. */
+.editor :global(.bn-default-styles) {
+  font-family: var(--bw-text-font);
+  font-size: var(--bw-text-size);
+}
+
+/* Headings in the title font (D-105), smaller than the page title so it stays the largest line;
+   the read view does the same (ReadView.module.css). */
+.editor :global(.bn-block-content[data-content-type="heading"]) {
+  --level: 1.875em;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  letter-spacing: -0.015em;
+}
+
+.editor :global(.bn-block-content[data-content-type="heading"][data-level="2"]) {
+  --level: 1.5em;
+}
+
+.editor :global(.bn-block-content[data-content-type="heading"][data-level="3"]) {
+  --level: 1.2em;
+}
+
+/* List points are squares of the tape (D-105): written ones, then empty ones one level down. */
+.editor :global(.bn-block-group) {
+  --bn-bullet-marker: "\25AA\FE0E";
+}
+
+.editor :global([data-content-type="bulletListItem"] ~ .bn-block-group) {
+  --bn-bullet-marker: "\25AB\FE0E";
+}
+
+.editor
+  :global(
+    [data-content-type="bulletListItem"]
+      ~ .bn-block-group
+      [data-content-type="bulletListItem"]
+      ~ .bn-block-group
+  ) {
+  --bn-bullet-marker: "\25AA\FE0E";
+}
+
+.editor :global(.bn-block-content[data-content-type="bulletListItem"])::before,
+.editor :global(.bn-block-content[data-content-type="numberedListItem"])::before {
+  color: var(--bw-accent);
+}
+
+.editor :global(.bn-block-content[data-content-type="numberedListItem"])::before {
+  font-family: var(--bw-mono-font);
+  font-size: 0.875em;
+}
+
+.hint {
+  margin-bottom: var(--bw-space-md);
+  color: var(--bw-text-muted);
+}
+
+.error {
+  margin-bottom: var(--bw-space-md);
+  color: var(--bw-danger);
+}
+
+/* In a text container on a canvas: no room kept for the block handle. */
+.embedded :global(.bn-editor) {
+  padding-inline: var(--bw-space-sm);
+  padding-block: var(--bw-space-xs);
+  background: transparent;
+}
+
+/* Below the first line of an empty page, where the text starts (the editor keeps room for the
+   block handle on the left). */
+.emptyActions {
+  margin-inline-start: calc(var(--bw-space-xxl) + var(--bw-space-lg));
+}
+
+/* The editor's menus in the look of the rest of the window (D-127, docs/DESIGN.md §9): a surface
+   with a hairline and the deep shadow of everything that lies above the page, rows that answer the
+   pointer with the light veil, group names like the section headings of the sidebar, and quiet
+   key hints. Only the library's class names are addressed; its files stay untouched (MPL-2.0). */
+.blocks :global(.bn-mantine .bn-suggestion-menu),
+.blocks :global(.bn-mantine .bn-toolbar) {
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  box-shadow: var(--bw-shadow-pop);
+}
+
+.blocks :global(.bn-mantine .bn-suggestion-menu) {
+  width: 340px;
+  padding: var(--bw-space-xs);
+}
+
+.blocks :global(.bn-mantine .bn-suggestion-menu-label) {
+  padding: var(--bw-space-sm) var(--bw-space-sm) var(--bw-space-xs);
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-micro);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.blocks :global(.bn-mantine .bn-suggestion-menu-item:not(.bn-suggestion-menu-item-small)) {
+  min-height: 44px;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-md);
+}
+
+.blocks :global(.bn-mantine .bn-suggestion-menu-item[aria-selected="true"]),
+.blocks :global(.bn-mantine .bn-suggestion-menu-item:hover) {
+  background-color: var(--bw-active);
+}
+
+/* The block's symbol on a small tile of the surface, not in inverted ink. */
+.blocks :global(.bn-mt-suggestion-menu-item-section[data-position="left"]) {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin-inline-end: var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+  background-color: var(--bw-surface);
+  color: var(--bw-text-muted);
+}
+
+.blocks
+  :global(
+    .bn-suggestion-menu-item-small .bn-mt-suggestion-menu-item-section[data-position="left"]
+  ) {
+  width: auto;
+  height: auto;
+  border: none;
+  background-color: transparent;
+}
+
+.blocks :global(.bn-mt-suggestion-menu-item-section[data-position="left"] svg) {
+  width: 16px;
+  height: 16px;
+}
+
+/* One line per row: a long description is cut, so every row keeps the same height. */
+.blocks :global(.bn-mt-suggestion-menu-item-subtitle) {
+  overflow: hidden;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The key combination in plain small type, not in a capitalised badge. */
+.blocks :global(.bn-mt-suggestion-menu-item-section[data-position="right"] .mantine-Badge-root) {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-micro);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.blocks :global(.bn-mantine .bn-toolbar) {
+  gap: var(--bw-space-xxs);
+  padding: var(--bw-space-xxs);
+}
+
+/* The handle beside each block: the add button and the grip, faint until the pointer reaches them. */
+.blocks :global(.bn-side-menu .mantine-UnstyledButton-root:not(.mantine-Menu-item)) {
+  border-radius: var(--bw-radius-sm);
+  transition: background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.blocks :global(.bn-side-menu .mantine-UnstyledButton-root:not(.mantine-Menu-item):hover) {
+  background-color: var(--bw-hover);
+}

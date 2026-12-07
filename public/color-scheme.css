@@ -1,0 +1,7 @@
+/* Dark window chrome (scroll bars, form controls) from the first frame on (D-114). A file rather than
+   a <style> block in index.html: Tauri adds a hash of every inline style to the CSP when it builds,
+   and with a hash present the webview ignores 'unsafe-inline', blocking the styles the app adds at
+   run time (D-122). */
+:root[data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+}

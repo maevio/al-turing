@@ -1,0 +1,153 @@
+/* Templates (D-108): the overview, the picker and the band above an opened template. Tokens only. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  max-width: var(--bw-overview-width);
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-h1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.hint {
+  margin: 0;
+  color: var(--bw-text-muted);
+}
+
+.list,
+.pickList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: var(--bw-space-xxs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+}
+
+.row:hover {
+  background: var(--bw-hover);
+}
+
+.open,
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  flex: 1;
+  min-width: 0;
+  padding: var(--bw-space-xxs) 0;
+  text-align: left;
+}
+
+.pickRow {
+  width: 100%;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+}
+
+.pickRow:hover,
+.pickRow:focus-visible {
+  background: var(--bw-hover);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The schedule of a template (TPL-04), next to its name. */
+.schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-xxs);
+  flex-shrink: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.kind {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--bw-text-muted);
+}
+
+/* The band above an opened template: tinted like the signal, the text first. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-signal-soft);
+}
+
+.barIcon {
+  flex-shrink: 0;
+  color: var(--bw-signal);
+}
+
+.barText {
+  flex: 1;
+  min-width: 12rem;
+  font-size: var(--bw-font-size-small);
+}
+
+/* The placeholders: name in both languages, then what it gives today. */
+.placeholders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  color: var(--bw-text-muted);
+}
+
+.placeholderList {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--bw-space-xxs) var(--bw-space-lg);
+  margin: 0;
+}
+
+.placeholderRow {
+  display: contents;
+}
+
+.placeholderRow dt code {
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-small);
+}
+
+.placeholderRow dd {
+  margin: 0;
+  color: var(--bw-text-muted);
+}

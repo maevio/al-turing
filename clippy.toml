@@ -1,0 +1,3 @@
+# unwrap()/expect() are denied in the app (workspace lints) but fine inside tests (docs/DEVELOPMENT.md).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

@@ -1,0 +1,80 @@
+# Builds of a tagged version on all three desktop platforms, unsigned (docs/RELEASE.md §2, D-23, D-24).
+# Ends in a draft release of the private repository: nothing is published by itself. Runs only once the
+# repository exists on GitHub; the tag comes from `npm run release`.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  # The draft release is the only thing it writes.
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+            rust-targets: aarch64-apple-darwin x86_64-apple-darwin
+          - os: windows-latest
+            args: ""
+            rust-targets: ""
+          - os: ubuntu-22.04
+            args: ""
+            rust-targets: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+          cache: npm
+
+      - name: Install Rust (stable)
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          for target in ${{ matrix.rust-targets }}; do rustup target add "$target"; done
+
+      - uses: Swatinem/rust-cache@v2
+
+      # GitHub's Linux runner needs the WebKitGTK headers for Tauri. sudo is fine here: it is a
+      # throwaway CI machine; the rule against sudo is about development machines (docs/DEVELOPMENT.md).
+      - name: Install Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+
+      - run: npm ci
+
+      - name: Build and check the frontend
+        run: |
+          npm run build
+          node scripts/check-canvas-bundle.mjs
+
+      - name: Build the app and attach it to a draft release
+        # Pinned by commit, as this step holds a token that can write to the repository.
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: al:turing ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          # No updater: nothing here goes looking for new versions (D-24).
+          uploadUpdaterJson: false
+          args: ${{ matrix.args }}

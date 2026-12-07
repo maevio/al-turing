@@ -1,0 +1,9 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.empty {
+  padding-block: var(--bw-space-sm);
+}
+
+.text {
+  margin: 0;
+  color: var(--bw-text-muted);
+}

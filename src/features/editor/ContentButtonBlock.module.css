@@ -1,0 +1,24 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+.row {
+  padding-block: var(--bw-space-xs);
+}
+
+/* The settings show on hover and while focused, like the block handle: the page stays calm. */
+.settings {
+  opacity: 0;
+}
+
+.row:hover .settings,
+.settings:focus-visible,
+.settings[data-expanded] {
+  opacity: 1;
+}
+
+.settingsForm {
+  width: 280px;
+}
+
+/* In the read view the button only shows what is there; the click goes to the page. */
+.row[data-read] {
+  pointer-events: none;
+}

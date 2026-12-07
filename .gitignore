@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+target/
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Local databases and test data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+# Example databases of earlier schema versions are test fixtures (DS-T08) and belong in git.
+!fixtures/*.sqlite
+
+# Tauri generated files
+src-tauri/gen/schemas/
+
+# Local, personal settings
+.DS_Store
+.env
+.env.*
+

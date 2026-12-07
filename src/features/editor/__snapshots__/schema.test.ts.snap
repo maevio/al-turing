@@ -1,0 +1,510 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`editor schema > stores all MVP block types losslessly through Yjs 1`] = `
+[
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Kapitel",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "isToggleable": false,
+      "level": 1,
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "heading",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Abschnitt",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "isToggleable": false,
+      "level": 2,
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "heading",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Teil",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "isToggleable": false,
+      "level": 3,
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "heading",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {
+          "bold": true,
+        },
+        "text": "fett",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "italic": true,
+        },
+        "text": " kursiv",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "underline": true,
+        },
+        "text": " unterstrichen",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "strike": true,
+        },
+        "text": " durchgestrichen",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "code": true,
+        },
+        "text": " code",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "paragraph",
+  },
+  {
+    "children": [
+      {
+        "children": [],
+        "content": [
+          {
+            "styles": {},
+            "text": "Unterpunkt",
+            "type": "text",
+          },
+        ],
+        "props": {
+          "backgroundColor": "default",
+          "textAlignment": "left",
+          "textColor": "default",
+        },
+        "type": "bulletListItem",
+      },
+    ],
+    "content": [
+      {
+        "styles": {},
+        "text": "Punkt",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "bulletListItem",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Erstens",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "numberedListItem",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Siehe ",
+        "type": "text",
+      },
+      {
+        "content": undefined,
+        "props": {
+          "pageId": "0199-ziel",
+        },
+        "type": "pageRef",
+      },
+      {
+        "styles": {},
+        "text": " dort",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "paragraph",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Erledigt",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "checked": true,
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "checkListItem",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Offen",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "checked": false,
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "checkListItem",
+  },
+  {
+    "children": [
+      {
+        "children": [],
+        "content": [
+          {
+            "styles": {},
+            "text": "Innen",
+            "type": "text",
+          },
+        ],
+        "props": {
+          "backgroundColor": "default",
+          "textAlignment": "left",
+          "textColor": "default",
+        },
+        "type": "paragraph",
+      },
+    ],
+    "content": [
+      {
+        "styles": {},
+        "text": "Aufklappen",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "toggleListItem",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Zitat",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+    },
+    "type": "quote",
+  },
+  {
+    "children": [
+      {
+        "children": [],
+        "content": [
+          {
+            "styles": {},
+            "text": "Darin",
+            "type": "text",
+          },
+        ],
+        "props": {
+          "backgroundColor": "default",
+          "textAlignment": "left",
+          "textColor": "default",
+        },
+        "type": "bulletListItem",
+      },
+    ],
+    "content": [
+      {
+        "styles": {},
+        "text": "Achtung",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "kind": "warning",
+    },
+    "type": "callout",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Hinweis ohne Art",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "kind": "note",
+    },
+    "type": "callout",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "let x = 1;",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "language": "text",
+    },
+    "type": "codeBlock",
+  },
+  {
+    "children": [],
+    "content": undefined,
+    "props": {},
+    "type": "divider",
+  },
+  {
+    "children": [],
+    "content": {
+      "columnWidths": [
+        undefined,
+        undefined,
+      ],
+      "headerCols": undefined,
+      "headerRows": undefined,
+      "rows": [
+        {
+          "cells": [
+            {
+              "content": [
+                {
+                  "styles": {},
+                  "text": "A",
+                  "type": "text",
+                },
+              ],
+              "props": {
+                "backgroundColor": "default",
+                "colspan": 1,
+                "rowspan": 1,
+                "textAlignment": "left",
+                "textColor": "default",
+              },
+              "type": "tableCell",
+            },
+            {
+              "content": [
+                {
+                  "styles": {},
+                  "text": "B",
+                  "type": "text",
+                },
+              ],
+              "props": {
+                "backgroundColor": "default",
+                "colspan": 1,
+                "rowspan": 1,
+                "textAlignment": "left",
+                "textColor": "default",
+              },
+              "type": "tableCell",
+            },
+          ],
+        },
+        {
+          "cells": [
+            {
+              "content": [
+                {
+                  "styles": {},
+                  "text": "1",
+                  "type": "text",
+                },
+              ],
+              "props": {
+                "backgroundColor": "default",
+                "colspan": 1,
+                "rowspan": 1,
+                "textAlignment": "left",
+                "textColor": "default",
+              },
+              "type": "tableCell",
+            },
+            {
+              "content": [
+                {
+                  "styles": {},
+                  "text": "2",
+                  "type": "text",
+                },
+              ],
+              "props": {
+                "backgroundColor": "default",
+                "colspan": 1,
+                "rowspan": 1,
+                "textAlignment": "left",
+                "textColor": "default",
+              },
+              "type": "tableCell",
+            },
+          ],
+        },
+      ],
+      "type": "tableContent",
+    },
+    "props": {
+      "textColor": "default",
+    },
+    "type": "table",
+  },
+  {
+    "children": [],
+    "content": undefined,
+    "props": {
+      "backgroundColor": "default",
+      "caption": "Unterschrift",
+      "name": "Foto.png",
+      "showPreview": true,
+      "textAlignment": "left",
+      "url": "attachment:abababababababababababababababababababababababababababababababab",
+    },
+    "type": "image",
+  },
+  {
+    "children": [],
+    "content": undefined,
+    "props": {
+      "label": "Neuer Tag",
+      "templateId": "0199-vorlage",
+    },
+    "type": "contentButton",
+  },
+  {
+    "children": [],
+    "content": undefined,
+    "props": {
+      "source": "\\int_0^1 x^2\\,dx",
+    },
+    "type": "math",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Fläche ",
+        "type": "text",
+      },
+      {
+        "content": undefined,
+        "props": {
+          "source": "\\pi r^2",
+        },
+        "type": "inlineMath",
+      },
+      {
+        "styles": {},
+        "text": " eines Kreises",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "paragraph",
+  },
+  {
+    "children": [],
+    "content": [
+      {
+        "styles": {},
+        "text": "Abgabe am ",
+        "type": "text",
+      },
+      {
+        "content": undefined,
+        "props": {
+          "day": "2026-12-04",
+        },
+        "type": "date",
+      },
+      {
+        "styles": {},
+        "text": " oder später",
+        "type": "text",
+      },
+    ],
+    "props": {
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "textColor": "default",
+    },
+    "type": "paragraph",
+  },
+]
+`;

@@ -1,0 +1,653 @@
+/* Mail (M26-4). Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts);
+   the layout is that of a desktop mail program: folders, list, opened mail. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+  max-width: 1600px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-md);
+}
+
+.title,
+.welcomeTitle {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.muted {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.lead {
+  margin: 0;
+  color: var(--bw-text-muted);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.problem,
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-sm);
+  margin: 0;
+  padding: var(--bw-space-sm) var(--bw-space-md);
+  border-radius: var(--bw-radius-md);
+}
+
+.problem {
+  border: 1px solid var(--bw-danger);
+  color: var(--bw-danger);
+}
+
+.notice {
+  background: var(--bw-signal-soft);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--bw-space-xxs);
+  border: 0;
+  border-radius: var(--bw-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--bw-hover);
+}
+
+/* Locked: a line about why, then the lock screen of the password manager. */
+.locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: var(--bw-space-lg);
+}
+
+.lockedHint {
+  max-width: 420px;
+  margin: 0;
+  color: var(--bw-text-muted);
+  text-align: center;
+}
+
+/* No account yet. */
+.welcome {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--bw-space-xl);
+}
+
+.welcomeCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+  width: min(100%, 520px);
+  padding: var(--bw-space-xl);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  background: var(--bw-surface);
+}
+
+.safety {
+  font-size: var(--bw-font-size-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.safety li,
+.safe {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+}
+
+.safety svg,
+.safe svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--bw-signal);
+}
+
+.safe {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+/* Three columns; the first two stay in view while a long mail scrolls. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(250px, 340px) minmax(0, 1fr);
+  gap: var(--bw-space-lg);
+  align-items: start;
+}
+
+.folderSide,
+.listSide {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+  max-height: calc(100vh - var(--bw-status-bar-height) - 9rem);
+  min-width: 0;
+  overflow: auto;
+}
+
+@media (max-width: 1100px) {
+  .body {
+    grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  }
+
+  .readerSide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .folderSide,
+  .listSide {
+    position: static;
+    max-height: none;
+  }
+}
+
+.accountLine {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+}
+
+.accountName {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.accountName > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folders,
+.mails,
+.files,
+.chips {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folders {
+  gap: var(--bw-space-xxs);
+}
+
+.folderGap {
+  margin-top: var(--bw-space-sm);
+  padding-top: var(--bw-space-sm);
+  border-top: 1px solid var(--bw-border);
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  width: 100%;
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border: 0;
+  border-radius: var(--bw-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder:hover,
+.mailRow:hover {
+  background: var(--bw-hover);
+}
+
+.folder[aria-current="true"],
+.mailRow[aria-current="true"] {
+  background: var(--bw-accent-soft);
+}
+
+.folder:disabled {
+  color: var(--bw-text-muted);
+  cursor: default;
+}
+
+.folderIcon {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+}
+
+.folder[aria-current="true"] .folderIcon {
+  color: var(--bw-accent);
+}
+
+.folderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.unread {
+  min-width: 1.5em;
+  padding: 0 var(--bw-space-xs);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-accent);
+  color: var(--bw-accent-text);
+  font-size: var(--bw-font-size-small);
+  font-weight: 600;
+  text-align: center;
+}
+
+.count {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+/* The list of mails. */
+.mails {
+  gap: 1px;
+}
+
+.mailRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+  width: 100%;
+  padding: var(--bw-space-sm);
+  border: 0;
+  border-radius: var(--bw-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mailRowTop,
+.mailRowBottom {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  min-width: 0;
+}
+
+.mailWho,
+.mailSubject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mailWho {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-xs);
+}
+
+.mailSubject {
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.mailRow[data-unread] .mailWho,
+.mailRow[data-unread] .mailSubject {
+  font-weight: 700;
+}
+
+.mailRow[data-unread] .mailSubject {
+  color: var(--bw-text);
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: var(--bw-space-xs);
+  height: var(--bw-space-xs);
+  border-radius: 50%;
+  background: var(--bw-accent);
+}
+
+.mailDate,
+.mailFolder {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mailMark {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+}
+
+.flag {
+  flex: 0 0 auto;
+  color: var(--bw-danger);
+  fill: var(--bw-danger);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--bw-space-lg) var(--bw-space-sm);
+  color: var(--bw-text-muted);
+  text-align: center;
+}
+
+/* The opened mail. */
+.readerSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-md);
+  min-width: 0;
+  padding: var(--bw-space-lg);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-lg);
+  background: var(--bw-surface);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-sm);
+  padding-bottom: var(--bw-space-sm);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.readerHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+}
+
+.subject {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: 1.375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.headerLines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+  margin: 0;
+  font-size: var(--bw-font-size-small);
+}
+
+.headerLine {
+  display: flex;
+  gap: var(--bw-space-sm);
+}
+
+.headerLine dt {
+  flex: 0 0 4.5em;
+  color: var(--bw-text-muted);
+}
+
+.headerLine dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.address {
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+  margin: 0;
+  padding: var(--bw-space-sm) var(--bw-space-md);
+  border-left: 3px solid var(--bw-warning);
+  border-radius: var(--bw-radius-sm);
+  background: color-mix(in srgb, var(--bw-warning) 10%, transparent);
+  font-size: var(--bw-font-size-small);
+}
+
+.warning svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--bw-warning);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: var(--bw-font-size-small);
+}
+
+.files {
+  gap: var(--bw-space-xs);
+}
+
+.file,
+.chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+}
+
+.fileIcon {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+}
+
+.fileName {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file > button,
+.file > .muted {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.riskTag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 0 var(--bw-space-xs);
+  border-radius: var(--bw-radius-sm);
+  background: color-mix(in srgb, var(--bw-warning) 14%, transparent);
+  color: var(--bw-warning);
+  font-size: var(--bw-font-size-small);
+}
+
+/* The mail's own page: white paper, as it was written, inside a calm frame. */
+.frame {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+}
+
+.textBody {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.textLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bw-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The links of an HTML mail, outside the frame: the real address under each text. */
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+}
+
+.links summary {
+  color: var(--bw-accent);
+  font-size: var(--bw-font-size-small);
+  cursor: pointer;
+}
+
+.links ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
+  margin: var(--bw-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  min-width: 0;
+}
+
+.linkItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--bw-space-xxs) var(--bw-space-xs);
+  border: 0;
+  border-radius: var(--bw-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkItem:hover {
+  background: var(--bw-hover);
+}
+
+.linkLabel,
+.linkAddress {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkLabel {
+  color: var(--bw-accent);
+  text-decoration: underline;
+}
+
+.linkAddress {
+  color: var(--bw-text-muted);
+  font-family: var(--bw-mono-font);
+  font-size: var(--bw-font-size-small);
+}
+
+/* Writing. */
+.composer {
+  min-width: 0;
+}
+
+.chips {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--bw-space-xs);
+}
+
+.chip {
+  padding-block: var(--bw-space-xxs);
+  font-size: var(--bw-font-size-small);
+}
+
+/* The account dialog. */
+.details summary {
+  color: var(--bw-accent);
+  cursor: pointer;
+}
+
+.serverSet {
+  margin: 0;
+  padding: var(--bw-space-sm) var(--bw-space-md) var(--bw-space-md);
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-md);
+}
+
+.serverSet legend {
+  padding: 0 var(--bw-space-xs);
+  font-weight: 600;
+}
+
+.serverRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-sm);
+}
+
+.port {
+  width: 6.5em;
+}
+
+.security {
+  width: 10em;
+}

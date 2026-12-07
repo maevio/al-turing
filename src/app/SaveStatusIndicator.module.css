@@ -1,0 +1,50 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts). */
+/* In a narrow window the save state stays whole; the backup note gives way first. */
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bw-space-md);
+  min-width: 0;
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bw-space-xs);
+}
+
+.backup {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state[data-state="error"] {
+  color: var(--bw-danger);
+  font-weight: 600;
+}
+
+.state[data-state="journaled"] {
+  color: var(--bw-warning);
+  font-weight: 600;
+}
+
+/* A failed backup: the data is saved, but the safety copy is missing, so a warning rather than an error. */
+.backupProblem {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  padding: 2px var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  color: var(--bw-warning);
+  font-size: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.backupProblem:hover {
+  background: var(--bw-accent-soft);
+}

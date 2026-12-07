@@ -1,0 +1,333 @@
+/* The calculator (M24): a sheet like the other views; digits in the mono font. Tokens only. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  max-width: var(--bw-overview-width);
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-h1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.hint {
+  margin: 0;
+  color: var(--bw-text-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--bw-danger);
+}
+
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  margin: 0;
+  font-weight: 500;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-lg);
+  min-width: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-sm);
+  padding-top: var(--bw-space-md);
+  border-top: 1px solid var(--bw-border);
+}
+
+/* Right under the tabs no second line. */
+.panel > .section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-sm);
+}
+
+.heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.inputRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--bw-space-sm);
+}
+
+.grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.unit {
+  width: 120px;
+}
+
+.mono,
+.monoInput {
+  font-family: var(--bw-mono-font);
+}
+
+/* The calculator line and its result. */
+.display {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xs);
+}
+
+.expressionInput {
+  font-family: var(--bw-mono-font);
+  font-size: 1.125rem;
+}
+
+.live {
+  min-height: 2.25rem;
+  font-family: var(--bw-mono-font);
+  font-size: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.liveEquals {
+  color: var(--bw-text-muted);
+  font-weight: 400;
+}
+
+.liveError {
+  color: var(--bw-text-muted);
+  font-family: var(--mantine-font-family);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.keypadBox {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--bw-space-xs);
+  max-width: 420px;
+}
+
+.key {
+  height: 40px;
+  border: 1px solid var(--bw-border);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-surface);
+  font-family: var(--bw-mono-font);
+  text-align: center;
+  transition: background var(--bw-motion-fast) var(--bw-motion-easing);
+}
+
+.key:hover {
+  background: var(--bw-accent-soft);
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 1px;
+}
+
+.keyInk {
+  border-color: var(--bw-accent);
+  background: var(--bw-accent);
+  color: var(--bw-accent-text);
+}
+
+.keyInk:hover {
+  background: var(--bw-accent);
+  opacity: 0.9;
+}
+
+.link {
+  color: var(--bw-accent);
+  font-size: var(--bw-font-size-small);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xxs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  font-family: var(--bw-mono-font);
+}
+
+.historyRow:hover {
+  background: var(--bw-accent-soft);
+}
+
+.historyExpression {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bw-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historyValue {
+  font-weight: 600;
+}
+
+.help {
+  color: var(--bw-text-muted);
+}
+
+.help summary {
+  cursor: pointer;
+  color: var(--bw-text);
+  font-weight: 500;
+}
+
+.help ul {
+  margin: var(--bw-space-sm) 0 0;
+  padding-left: var(--bw-space-lg);
+}
+
+.help li + li {
+  margin-top: var(--bw-space-xs);
+}
+
+/* Results: label, value, copy button. */
+.results {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+/* Label, value and copy button side by side; where that is too narrow, the value moves below the
+   label (flex wrapping, no breakpoints needed). */
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.result:last-child {
+  border-bottom: 0;
+}
+
+.resultLabel {
+  flex: 1 0 9rem;
+  max-width: 13rem;
+  color: var(--bw-text-muted);
+}
+
+.resultValue,
+.resultText {
+  flex: 999 1 15rem;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resultValue {
+  font-family: var(--bw-mono-font);
+}
+
+.resultCopy {
+  display: flex;
+  flex: 0 0 28px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* Bits of an IPv4 address: network part in ink, host part muted. */
+.bits {
+  letter-spacing: 0.02em;
+}
+
+.netBit {
+  color: var(--bw-accent);
+  font-weight: 600;
+}
+
+.hostBit {
+  color: var(--bw-text-muted);
+}
+
+.legend {
+  display: flex;
+  gap: var(--bw-space-lg);
+  margin: 0;
+  font-size: var(--bw-font-size-small);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  font-size: var(--bw-font-size-small);
+}
+
+.cellMono {
+  font-family: var(--bw-mono-font);
+  white-space: nowrap;
+}
+
+.cellNumber {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.networkList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.networkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xxs) var(--bw-space-sm);
+  border-bottom: 1px solid var(--bw-border);
+}

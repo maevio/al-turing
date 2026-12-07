@@ -1,0 +1,23 @@
+/* Colors and sizes come only from the --bw-* token variables (src/ui/tokens.ts).
+   The page title in the title font, the largest line of a page (D-105). Mantine sizes and sets the
+   font of its inputs through these variables; set on the input itself, they win over its size prop.
+   The title wraps (a growing text area), so the line height is the title's own and the box is only as
+   tall as its lines. */
+.title {
+  --input-fz: var(--bw-font-size-display);
+  --input-line-height: 1.2;
+  --input-padding-y: var(--bw-space-xs);
+  --input-height: auto;
+  --input-font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--bw-text);
+}
+
+/* A narrow window leaves the title little room beside its buttons; a smaller size keeps words whole. */
+@media (max-width: 960px) {
+  .title {
+    --input-fz: 2rem;
+  }
+}

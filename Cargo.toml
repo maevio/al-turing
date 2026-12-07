@@ -1,0 +1,33 @@
+[workspace]
+members = ["crates/notiz-core", "src-tauri"]
+resolver = "3"
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.89"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+# Release builds: small and fast binaries.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# ENIGMA derives its key with Argon2id (128 MiB, docs/ENIGMA.md): without optimization that takes
+# many seconds, so these two are optimized in development and test builds too.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
