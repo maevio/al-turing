@@ -47,7 +47,7 @@ confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
 [licenses.private]
-# Our own crates are proprietary and never published (D-27).
+# Our own crates (GPL-3.0-only, D-143) are never published; the allow list above is for dependencies.
 ignore = true
 
 [bans]

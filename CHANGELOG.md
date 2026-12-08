@@ -14,6 +14,10 @@ All notable changes to al:turing (working title before 0.2.0: “Blattwerk”). 
 - Settings → About shows the copyright notice; on Windows the file properties of the app show it as well.
 
 ### Changed
+- **License** (D-143): al:turing is free software under the GNU General Public License, version 3 only (GPL-3.0-only),
+  instead of all rights reserved. The name and the logo are not covered by the license (`TRADEMARKS.md`). Pull requests
+  are welcome under the contributor license agreement (`CLA.md`). Settings → About, the Windows installers and the DMG
+  show the license.
 - **Brand look** (D-141): the sidebar shows the glass triangle logo next to the workspace name as long as the workspace
   has no picture of its own (a letter can still be chosen); the open row is a light pill. Slightly rounder shapes and
   cool tones in light mode; the dark colours and the cobalt accent stay. The start page shows a date card, the quick

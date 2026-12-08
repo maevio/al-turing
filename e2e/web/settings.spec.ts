@@ -240,6 +240,11 @@ test("M11-2 About lists what ships with the app, with its license texts", async 
   await dialog.getByRole("tab", { name: "Über" }).click();
   // The app's own version, as in the status bar, not a number of the web mode's stand-in.
   await expect(dialog.getByText(`al:turing ${version}`, { exact: true })).toBeVisible();
+  // What the GPL asks an interactive program to show (D-143).
+  await expect(dialog.getByText(/GPL-3\.0-only.*ohne jede Gewährleistung/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Quelltext: https:\/\/github\.com\/maevio\/al-turing/),
+  ).toBeVisible();
   await expect(dialog.getByText(/\d{3} Pakete, Bibliotheken und Schriften/)).toBeVisible({
     timeout: 30_000,
   });

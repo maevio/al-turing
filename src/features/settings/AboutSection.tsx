@@ -1,4 +1,6 @@
 // About the app (M11-2, D-87): its version, and everything of others it ships with their license texts.
+// Its own license comes first, with what the GPL asks an interactive program to show (D-143): the
+// copyright, the license, the missing warranty and where the license text and the source are.
 // The version is the app's own from package.json (D-114), the one the status bar shows: it stands at
 // once, also in web mode, where no real core answers. The list is a module of its own (about 1 MB),
 // loaded only when this tab opens.
@@ -45,6 +47,7 @@ export function AboutSection() {
         {PRODUCT_NAME} {APP_VERSION}
       </Text>
       <Text size="sm">{t("about.rights")}</Text>
+      <Text size="sm">{t("about.license")}</Text>
       <Text size="sm">{t("about.thirdPartyIntro")}</Text>
       {error && (
         <Text size="sm" c="var(--bw-danger)" role="alert">

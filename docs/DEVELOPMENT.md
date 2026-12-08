@@ -90,6 +90,9 @@ platforms.
 - `cargo fmt` and `cargo clippy -- -D warnings` clean; platform-specific code (`#[cfg(unix)]`) takes its imports along.
 
 **Dependencies and licenses**
+- The app itself is licensed under GPL-3.0-only; its name and logo are excluded ([TRADEMARKS.md](../TRADEMARKS.md),
+  D-143). Dependencies stay under permissive licenses: they are compatible with the GPL and keep other license terms
+  possible later, as the contributor license agreement intends ([CLA.md](../CLA.md)).
 - Before every new dependency: check the license (allow list D-15) and the maintenance state, and add it to
   `THIRD_PARTY_LICENSES.md`.
 - Allowed is any permissive, OSI-approved or equivalent public-domain license (for example MIT, Apache-2.0 with or

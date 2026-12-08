@@ -17,7 +17,7 @@ needs the built app.
 ## M0 – Foundation
 - [x] **M0-1 Project scaffold:** Tauri 2, React, TypeScript and Vite; Cargo workspace with `crates/notiz-core` and
   `src-tauri` (D-12); Biome, Vitest, rustfmt and clippy; strict CSP; app name and bundle ID in one place (D-16);
-  proprietary license (`UNLICENSED`, `private`, `publish = false`, D-27).
+  proprietary license (`UNLICENSED`, `private`, `publish = false`, D-27; replaced by GPL-3.0-only in M39-5, D-143).
 - [x] **M0-2 Automated license check:** `deny.toml` (licenses and advisories), `scripts/check-licenses.mjs` (allow list
   D-15), `npm run check:licenses`, `npm run licenses:report`.
 - [x] **M0-3 CI for three platforms:** `.github/workflows/ci.yml` with lint, tests and licenses on macOS, Windows and
@@ -144,7 +144,8 @@ needs the built app.
 - [ ] **M11-1 Trademark check** at DPMA and EUIPO (word mark, classes 9 and 42); research done (D-86), name al:turing
   chosen (D-101); bundle ID and domain become final afterwards (D-16).
 - [ ] **M11-2 Legal review:** naming of foreign formats in import functions, patents, license notices (the notices in
-  About are done, D-87).
+  About are done, D-87), the contributor license agreement and the rules for name and logo (`CLA.md`, `TRADEMARKS.md`,
+  D-143).
 - [x] M11-3 Renaming with migration of existing data – done as M22-2.
 
 ### M12 – Code signing and automatic updates (only for distribution, D-24)
@@ -328,6 +329,7 @@ needs the built app.
 - [x] M39-2 License, security policy and contribution notes
 - [x] M39-3 Clean source export for the public repository
 - [x] M39-4 Review of M39
+- [x] M39-5 License GPL-3.0-only, rules for name and logo, contributor license agreement (D-143)
 
 ### Later (should, order open)
 - M15 Sync between own devices (OFF-08, OFF-09): a design document first, then a folder-sync prototype

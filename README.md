@@ -6,7 +6,7 @@
   <a href="https://github.com/maevio/al-turing/actions/workflows/ci.yml"><img src="https://github.com/maevio/al-turing/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/version-0.3.0-2145c4" alt="Version 0.3.0">
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-555" alt="macOS, Windows and Linux">
-  <img src="https://img.shields.io/badge/license-all%20rights%20reserved-555" alt="All rights reserved">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-555" alt="License: GPL-3.0-only"></a>
 </p>
 
 # al:turing
@@ -135,6 +135,7 @@ Strategy and the catalogue of data-safety tests: [docs/TESTING.md](docs/TESTING.
 | [IMPORT](docs/IMPORT.md), [EXPORT_FORMAT](docs/EXPORT_FORMAT.md) | Importing documents, the export format |
 | [SPIKES](docs/SPIKES.md), [RISKS](docs/RISKS.md) | Feasibility measurements, risk register |
 | [CHANGELOG](CHANGELOG.md) | Changes per version |
+| [CONTRIBUTING](CONTRIBUTING.md), [CLA](CLA.md), [TRADEMARKS](TRADEMARKS.md) | Contributing, contributor license agreement, name and logo |
 
 ## Status
 
@@ -142,12 +143,24 @@ al:turing is pre-1.0 and under active development; every version opens the works
 between your own devices is prepared in the data model (CRDT updates with device and sequence numbers) but not built
 yet. See the [roadmap](docs/ROADMAP.md).
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Pull requests require agreeing to the
+[Contributor License Agreement](CLA.md); the details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-Copyright © 2026 maevio. All rights reserved.
+Copyright (C) 2026 maevio
 
-The source code is published for reference. No license is granted to use, copy, modify or distribute it without prior
-written permission; see [LICENSE](LICENSE). Third-party components ship under their own licenses, listed in
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and in the app under *Settings → About*.
+al:turing is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License,
+version 3 only (GPL-3.0-only), as published by the Free Software Foundation. It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. The full text is in [LICENSE](LICENSE).
 
-Issues with bug reports and ideas are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Third-party components keep their own licenses; they are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+and in the app under *Settings → About*.
+
+## Trademark
+
+The name al:turing and the logo are not covered by the GPL. Forks and modified versions that are passed on must use a
+different name and a different logo; the rules are in [TRADEMARKS.md](TRADEMARKS.md).

@@ -37,7 +37,7 @@ Versions of dependencies are those checked when a decision was taken. Measuremen
 | D-24 | Code signing and automatic updates: not yet | accepted |
 | D-25 | Import of notebook archives: only “could” | accepted |
 | D-26 | No further analysis of other products | accepted |
-| D-27 | License of the app itself | accepted |
+| D-27 | License of the app itself | superseded by D-143 |
 | D-28 | Test material for imports | accepted |
 | D-29 | Cleaning up the spikes | superseded by D-123 |
 | D-30 | Advisories for Rust dependencies | accepted |
@@ -152,7 +152,8 @@ Versions of dependencies are those checked when a decision was taken. Measuremen
 | D-139 | Versioning scheme and version 0.3.0 (M37-2) | accepted |
 | D-140 | App icons from the project's artwork (M37-3) | accepted |
 | D-141 | Design after the brand image (M38-1) | accepted |
-| D-142 | Public source release (M39) | accepted |
+| D-142 | Public source release (M39) | partly superseded by D-143 |
+| D-143 | License GPL-3.0-only, trademark rules and contributor agreement (M39-5) | accepted |
 
 ---
 
@@ -221,6 +222,10 @@ own blocks.
 **Consequences:** BlockNote is **0.x** and its API changes (in the spike the `collaboration` option became
 `CollaborationExtension`). Therefore: pin exact versions, only `src/features/editor/` imports BlockNote, update
 deliberately. Multi-column layout and PDF/DOCX export would have to be built in-house.
+**Addendum (M39-5):** with the app under GPL-3.0-only (D-143), BlockNote becomes part of a larger work under the GPL,
+which MPL-2.0 allows in section 3.3: no BlockNote file carries the notice “Incompatible With Secondary Licenses”. The rule
+never to patch BlockNote stays. `@blocknote/xl-*` stays forbidden: GPL code of others would rule out other license terms
+for the app later.
 
 ## D-05 Canvas and pen: Excalidraw (after the MVP)
 
@@ -366,6 +371,12 @@ information) – then an alternative is needed.
 textmate/yaml.tmbundle) are under the TextMate bundle license, which allows copying, use, modification, sale and
 distribution without conditions and without warranty. That counts as equivalent to public domain and is allowed (record
 in THIRD_PARTY_LICENSES.md). Grammars without a license (GLSL) or under GPL (Nginx, Gnuplot) stay out (D-134).
+**Addendum (M39-5):** the allow list stays permissive although the app is under GPL-3.0-only (D-143). All shipped
+packages were checked for compatibility with GPL-3.0: the MPL-2.0 packages (BlockNote, cssparser, selectors, dtoa-short,
+option-ext, the Terraform grammar) carry no notice “Incompatible With Secondary Licenses”; Apache-2.0, BSL-1.0,
+Unicode-3.0, CC0-1.0, Zlib and the TextMate bundle license are compatible; OFL-1.1 fonts are separate files. Where a
+package offers a choice, the permissive license stays chosen (jszip: MIT, self_cell: Apache-2.0, r-efi: MIT). Copyleft
+stays forbidden, so that the app can still be licensed under other terms ([CLA.md](../CLA.md)).
 
 ## D-16 Name and design (preliminary)
 
@@ -452,6 +463,8 @@ import (D-119).
 further analysis of other programs takes place.
 
 ## D-27 License of the app itself
+
+*Superseded by D-143: the app is licensed under GPL-3.0-only.*
 
 **Decision:** **Proprietary, all rights reserved.** `package.json` has `"license": "UNLICENSED"` and `"private": true`,
 `Cargo.toml` has `publish = false`.
@@ -3336,3 +3349,60 @@ survive elsewhere); an open-source license (not chosen for now; it can be grante
 **Consequences:** every public update is a new export and a new commit in the public repository. Issues reported there are
 fixed in the development repository and arrive with the next export. Documentation changes follow the public rules (English,
 neutral, no dates); the export's check guards them.
+**Addendum (M39-5):** the license part is superseded by D-143: the repository is under GPL-3.0-only, and
+[CONTRIBUTING.md](../CONTRIBUTING.md) accepts pull requests under the contributor license agreement. The export carries the
+new files like every other tracked file.
+
+## D-143 License GPL-3.0-only, trademark rules and contributor agreement (M39-5)
+
+**Context (M39-5):** the source code is public, but all rights are reserved (D-27, D-142): nobody may use, change or pass
+on the code, and pull requests cannot be accepted. The goal is an app that everyone may use and develop further, whose
+modified versions stay open when they are passed on, whose name and logo stay with the project, and whose future versions
+can still be licensed under other terms.
+**Decision:**
+- **GPL-3.0-only** for the source code and the documentation. [LICENSE](../LICENSE) holds the copyright line of maevio
+  followed by the unchanged license text. `package.json` and the workspace `Cargo.toml` declare `GPL-3.0-only`;
+  `"private": true` and `publish = false` stay, nothing is published on npm or crates.io.
+- **Version 3 only**, not “or any later version”: a future version of the license does not apply on its own; moving to
+  another version stays a decision of the project, which the contributor agreement keeps possible.
+- **Name and logo are not licensed** (GPL section 7(e)). [TRADEMARKS.md](../TRADEMARKS.md) names the artwork, which stays
+  all rights reserved, and the rules: referring to the project and passing on unmodified releases are allowed; forks that
+  are passed on need their own name, icons, app identifier and link scheme.
+- **Contributor License Agreement** ([CLA.md](../CLA.md)), following the structure of the Apache Individual CLA in its own
+  wording: contributors keep their copyright and grant maevio a perpetual, worldwide, non-exclusive, no-charge,
+  irrevocable license, including the right to license their contributions under other terms (also proprietary and
+  commercial ones), and a patent license. A checkbox in the pull request template records the agreement. The text is a
+  draft until it has been legally reviewed (M11-2).
+- **Notices:** Settings → About shows what the GPL asks an interactive program to show (sections 0 and 5(d)): copyright,
+  license, no warranty, where the license text and the source code are, and the exception for name and logo. The notices
+  of third-party components stay complete. `bundle.copyright` names the license; `bundle.licenseFile` makes the Windows
+  installers (NSIS, MSI) and the DMG show the license text.
+- **Dependencies stay permissive** (D-15): every allowed license is compatible with GPL-3.0, and none rules out other
+  license terms later.
+**Reasons:**
+- The copyleft of the GPL fits the goal: everyone may use, study, change and pass on the app, and whoever passes on a
+  modified version passes on its source code under the same license.
+- A desktop app is not offered as a network service, so the additional clause of the AGPL would change nothing.
+- With the contributor agreement, maevio can still offer the code under other terms (for example as a dual license)
+  without asking every contributor again.
+- The exception for name and logo keeps forks from being taken for the official app, whose core promise is data safety.
+**Alternatives:**
+- *Keeping all rights reserved* (D-27): no use and no contributions by others.
+- *A permissive license* (MIT, Apache-2.0): allows closed modified versions.
+- *MPL-2.0*: copyleft per file only; new files of a modified version could stay closed.
+- *AGPL-3.0*: its network clause has no effect on a desktop app.
+- *GPL-3.0-or-later*: leaves the choice of later versions to the license steward.
+- *Developer Certificate of Origin instead of a CLA*: lighter, but grants no right to license under other terms.
+- *Copyright assignment*: contributors would give up their rights, and German copyright law only allows granting rights
+  of use anyway.
+**Consequences:**
+- Versions published under the GPL stay available under it. Licensing later versions under other terms needs the rights
+  to all of their code, which sole authorship and the contributor agreement provide.
+- Pull requests by others are merged only with the agreement ticked; until the CLA has been legally reviewed, none are
+  merged.
+- GPL code of others, including `@blocknote/xl-*`, stays excluded (D-04, D-15).
+- Forks replace the artwork; `npm run icons` regenerates the app icons from new files in `assets/`.
+- The DMG receives the license through `hdiutil udifrez`, which macOS reports as deprecated. Should a macOS version drop
+  it, the DMG build fails at that step; the license would then have to reach the DMG another way.
+- The public export carries `LICENSE`, `CLA.md`, `TRADEMARKS.md` and the pull request template like every other tracked
+  file (D-142).

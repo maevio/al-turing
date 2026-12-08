@@ -4,7 +4,8 @@ The complete, generated list of all packages is [THIRD_PARTY_REPORT.md](THIRD_PA
 (`npm run licenses:report`). Every `npm run test:all` checks them: npm through `scripts/check-licenses.mjs`, Rust through
 `cargo deny check` (`deny.toml`). The tables below are the deliberate selection of **direct** dependencies.
 
-The app itself is proprietary, all rights reserved (D-27, [LICENSE](LICENSE)). The app shows the license texts of all
+The app itself is licensed under GPL-3.0-only (D-143, [LICENSE](LICENSE)); its name and logo are excluded
+([TRADEMARKS.md](TRADEMARKS.md)). The app shows the license texts of all
 shipped packages under *Settings → About* (D-87); standard texts for packages without a license file of their own come
 from the SPDX license list (`scripts/licenses/texts/`).
 
@@ -17,6 +18,11 @@ from the SPDX license list (`scripts/licenses/texts/`).
   recorded in D-15 and in the log below.
 - **Not allowed:** copyleft (GPL, LGPL as the only option, AGPL, SSPL, EUPL and similar), commercial licenses, licenses
   requiring a license key, unclear or missing license information.
+- **Why permissive only, although the app is under the GPL (D-143):** every allowed license is compatible with
+  GPL-3.0 – MPL-2.0 through its section 3.3, since no shipped MPL-2.0 file carries the notice “Incompatible With
+  Secondary Licenses”; OFL-1.1 fonts are separate files, which the OFL allows to be bundled with any software. None of
+  them stands in the way of licensing the app under other terms later, which the contributor license agreement keeps
+  possible ([CLA.md](CLA.md)); copyleft code of others would.
 
 ### Approval log
 
@@ -112,7 +118,7 @@ from the SPDX license list (`scripts/licenses/texts/`).
 
 | Package | Reason |
 |---|---|
-| @blocknote/xl-* (multi-column, PDF, DOCX and ODT export and more) | GPL-3.0 OR PROPRIETARY |
+| @blocknote/xl-* (multi-column, PDF, DOCX and ODT export and more) | GPL-3.0 OR PROPRIETARY (commercial): GPL code of others would rule out other license terms for the app (D-143) |
 | tldraw | Own license, production use only with a license key |
 | Inter font from BlockNote (`@blocknote/core/fonts/inter.css`) | Not needed (system font); avoids an additional font license |
 | Excalidraw font “Xiaolai” (CJK, 12 MB) | Size; only if needed |

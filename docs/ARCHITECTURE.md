@@ -342,7 +342,9 @@ only its own (D-134).
 ```
 al-turing/
 ├── README.md, LICENSE, CHANGELOG.md, THIRD_PARTY_LICENSES.md, SECURITY.md, CONTRIBUTING.md
+├── CLA.md, TRADEMARKS.md     contributor license agreement, rules for name and logo
 ├── .github/workflows/        ci.yml (lint and tests on three platforms), release.yml, windows-build.yml
+├── .github/pull_request_template.md
 ├── docs/                     architecture, decisions, requirements, roadmap, testing, design, feature documents
 ├── package.json, tsconfig.json, vite.config.ts, biome.json, playwright.config.ts, index.html
 ├── src/                      UI
