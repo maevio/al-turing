@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { CONTENT_FRAGMENT } from "../../core/ydoc";
 import { type BlockSpec, pageDoc, pageState } from "../../test/pageDocs";
+import { timeLimit } from "../../test/timing";
 import {
   compareBlocks,
   containers,
@@ -121,7 +122,7 @@ describe("comparing two states block by block", () => {
     expect(statuses(rows)).toEqual(["same:a", "removed:b", "same:c", "same:d"]);
   });
 
-  it("stays fast on very large pages", () => {
+  it("stays fast on very large pages", { timeout: timeLimit(5_000) }, () => {
     const many = Array.from({ length: 20_000 }, (_, index) => ({
       id: `b${index}`,
       text: `Zeile ${index}`,
@@ -130,7 +131,7 @@ describe("comparing two states block by block", () => {
     const after = pageBlocks(pageState([...many].reverse()), pageTitle);
     const started = performance.now();
     const rows = compareBlocks(before, after);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(timeLimit(500));
     expect(summarize(rows).moved).toBe(19_999);
   });
 });

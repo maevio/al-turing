@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { timeLimit } from "../../test/timing";
 import { fold, foldWithPositions } from "./fold";
 import { prepare, rank, type SwitcherPage } from "./switcherRanking";
 
@@ -61,6 +62,6 @@ describe("quick switcher ranking", () => {
     const started = performance.now();
     for (const query of ["s", "se", "sei", "seite 19", "proj", "nzp"]) rank(many, query);
     const perQuery = (performance.now() - started) / 6;
-    expect(perQuery).toBeLessThan(50);
+    expect(perQuery).toBeLessThan(timeLimit(50));
   });
 });

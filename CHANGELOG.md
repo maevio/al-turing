@@ -97,6 +97,9 @@ All notable changes to al:turing (working title before 0.2.0: “Blattwerk”). 
 ### Security
 - `serde_json` updated to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (skipped validation of embedded raw
   values, possible stack overflow with deeply nested input).
+- The SMTP library updated to 0.11.26 for RUSTSEC-2026-0665 to RUSTSEC-2026-0669. Of these, only one concerned the
+  app: converting the line endings of a very long mail text took a time that grew with the square of its lines. `serde`
+  1.0.230 and `pin-project-lite` 0.2.19 replace versions that were withdrawn from the registry.
 
 ## [0.3.0]
 

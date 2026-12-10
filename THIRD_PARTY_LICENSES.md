@@ -89,7 +89,7 @@ from the SPDX license list (`scripts/licenses/texts/`).
 | zeroize (with zeroize_derive) | 1.9.1 | Apache-2.0 OR MIT | ENIGMA: overwriting keys and entries in memory |
 | unicode-normalization (with tinyvec) | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 (tinyvec: Zlib OR Apache-2.0 OR MIT) | ENIGMA: the master password in normal form NFC, so it is the same on every system |
 | async-imap (with imap-proto, nom, async-channel, async-compression, stop-token) | 0.12.0 (exact) | MIT OR Apache-2.0 (nom: MIT) | Mail: fetching over IMAP, TLS only (M26, D-115) |
-| lettre (SMTP and message building only; with email-encoding, email_address, quoted_printable, httpdate) | 0.11.24 (exact) | MIT (quoted_printable: 0BSD) | Mail: sending over SMTP with TLS, composing mail (M26) |
+| lettre (SMTP and message building only; with email-encoding, email_address, quoted_printable, httpdate) | 0.11.26 (exact) | MIT (quoted_printable: 0BSD) | Mail: sending over SMTP with TLS, composing mail (M26) |
 | rustls, tokio-rustls (ring only; with ring, rustls-webpki, rustls-pki-types, untrusted, subtle) | 0.23 / 0.26 | Apache-2.0 OR ISC OR MIT (ring: Apache-2.0 AND ISC, webpki/untrusted: ISC, subtle: BSD-3-Clause) | Mail: TLS without OpenSSL (M26) |
 | rustls-platform-verifier (with security-framework on macOS, schannel on Windows, rustls-native-certs and openssl-probe on Linux) | 0.7.1 | MIT OR Apache-2.0 (schannel: MIT) | Mail: verifying certificates against the system's trust store, read only (M26) |
 | mail-parser (with encodify, hashify, simdutf8) | 1.0.1 (exact) | Apache-2.0 OR MIT | Mail: reading mail, character sets, attachments (M26) |

@@ -451,7 +451,9 @@ GitHub's notice of capacity constraints for macOS arm64), so every run failed on
 Intel runner has more memory (14 GB instead of 7 GB) for the Rust build. Alternatives: waiting for capacity (no
 check until then), a macOS job that may fail without failing the run (a real macOS error would go unnoticed).
 Consequences: the code is checked on Intel in CI and on Apple Silicon locally before every commit; once GitHub retires
-its Intel images, the check goes back to `macos-latest`. The release build (`release.yml`) stays on `macos-latest`.
+its Intel images, the check goes back to `macos-latest`. The release build (`release.yml`) stays on `macos-latest`. The
+Intel runner is slower, so time limits in unit tests allow ten times the value on CI runners (`src/test/timing.ts`,
+TESTING.md §3) and stay strict locally.
 
 ## D-24 Code signing and automatic updates: not yet
 

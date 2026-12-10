@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect, it } from "vitest";
+import { timeLimit } from "../../test/timing";
 import { fold } from "../search/fold";
 import { findMatches, firstOccurrence } from "./findInPage";
 import { schema } from "./schema";
@@ -77,6 +78,6 @@ describe("all hits of a query in a page (SR-02)", () => {
     const editor = editorWith(...lines);
     const started = performance.now();
     expect(findMatches(editor.prosemirrorState.doc, fold("grosse"))).toHaveLength(3000);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(timeLimit(200));
   });
 });

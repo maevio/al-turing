@@ -220,8 +220,9 @@ The performance requirements PF-01…PF-08 ([REQUIREMENTS.md](REQUIREMENTS.md)) 
 for 10,000 pages scale roughly linearly, and the limits above also apply to *large*.
 PF-08 requires that regressions break the build. In CI this applies to measurements that do not depend on the hardware
 (bytes written per keystroke BH-BIG-05, number of database accesses at start, bundle size). Time measurements fluctuate
-on shared CI runners and only warn there; before every release they run on a Mac as a **hard** limit, and their results
-are recorded with the release.
+on shared CI runners: there they only warn or check a generous limit (in unit tests ten times the value,
+`src/test/timing.ts`; the macOS runner on Intel took more than four times as long as the Mac). Before every release they
+run on a Mac as a **hard** limit, and their results are recorded with the release.
 
 ## 4. Test data
 
