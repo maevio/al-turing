@@ -29,7 +29,7 @@ describe("D-131 entries of the sidebar", () => {
 
   it("starts with the places, the things one makes, the tools and the lists", () => {
     expect(order(DEFAULT_SIDEBAR_ITEMS)).toBe(
-      "today calendar markers newPage newCollection newCanvas mail enigma calculator upcoming favorites",
+      "today calendar markers tags newPage newCollection newCanvas mail enigma calculator upcoming favorites savedSearches",
     );
   });
 
@@ -71,7 +71,7 @@ describe("D-131 entries of the sidebar", () => {
       "today",
     ]);
     expect(shiftItem(items, "today", -1, true)).toBe(items);
-    expect(shiftItem(items, "favorites", 1, true)).toBe(items);
+    expect(shiftItem(items, "savedSearches", 1, true)).toBe(items);
   });
 
   it("hides and shows an entry, keeping its place", () => {

@@ -47,7 +47,7 @@ import { groupProperty } from "./GroupPanel";
 import { groupsOf, type RecordGroup } from "./groups";
 import { positionsBefore, writePositions } from "./positions";
 import { makeRecord } from "./recordTemplates";
-import type { Property } from "./schema";
+import { type Property, RELATION } from "./schema";
 import { GroupHead, GroupMore } from "./TableGroupRows";
 import { HeaderCell, TableRow } from "./TableParts";
 import { syncSchema } from "./typeChange";
@@ -406,7 +406,8 @@ export function RecordsTable({
       sorts={sorts}
       pinned={pinned}
       width={widthOf(field, fallback)}
-      onSort={onSort}
+      // Linked records give no order (D-145).
+      onSort={columns.find((column) => column.id === field)?.type === RELATION ? null : onSort}
       onResize={onResize}
       onResized={onResized}
     />

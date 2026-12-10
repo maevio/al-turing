@@ -4,15 +4,16 @@
 // trash and settings at the bottom. Lists that also stand elsewhere – the pages used last – are not
 // repeated here.
 import { ActionIcon, Text, Tooltip } from "@mantine/core";
-import { useHotkeys } from "@mantine/hooks";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { LayoutGrid, LayoutTemplate, Settings, Trash2 } from "lucide-react";
+import { Archive, LayoutGrid, LayoutTemplate, Settings, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { showNotice } from "../../ui/notice";
-import { hotkeys, mainShortcut } from "../../ui/shortcutCatalog";
+import { hotkeys } from "../../ui/shortcutBindings";
 import { treeRowHeightPx } from "../../ui/tokens";
-import { useShortcutText } from "../../ui/useShortcutText";
+import { useShortcutLabel } from "../../ui/useShortcutText";
+import { useWindowShortcuts } from "../../ui/useWindowShortcuts";
+import { openArchive } from "../archive/archiveRequest";
 import { TrashDialog } from "../history/TrashDialog";
 import { useDataActions } from "../settings/dataActions";
 import { onOpenSettings, type SettingsTab } from "../settings/openSettings";
@@ -64,15 +65,11 @@ export function Sidebar() {
   const [dropHint, setDropHint] = useState<{ index: number; zone: DropZone } | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
   const data = useDataActions();
-  const keyText = useShortcutText();
+  const withKeys = useShortcutLabel();
   // The tab the settings are open at; null while they are closed.
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   // Cmd/Ctrl+, opens the settings, as on every desktop system; also while typing.
-  useHotkeys(
-    hotkeys("settings", () => setSettingsTab("appearance")),
-    [],
-    true,
-  );
+  useWindowShortcuts(hotkeys("settings", () => setSettingsTab("appearance")));
   useEffect(() => onOpenSettings(setSettingsTab), []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hiddenAreas, setHiddenAreas] = useHiddenAreas();
@@ -175,21 +172,15 @@ export function Sidebar() {
   useEffect(() => onSidebarCommand((command) => runCommandRef.current(command)), []);
 
   // KB-01 and KB-29 work everywhere, also while typing in the editor or a text field.
-  useHotkeys(
-    [...hotkeys("newPage", () => void create(null)), ...hotkeys("today", today)],
-    [],
-    true,
-  );
+  useWindowShortcuts([...hotkeys("newPage", () => void create(null)), ...hotkeys("today", today)]);
   // Pins or unpins the open page (NAV-06), like a bookmark.
-  useHotkeys(
+  useWindowShortcuts(
     hotkeys("favorite", () => {
       const id = workspace.selectedId;
-      if (!id || !workspace.visibleIds.has(id)) return;
+      if (!id || !workspace.treeIds.has(id)) return;
       const pinned = workspace.favorites.some((page) => page.id === id);
       workspace.setFavorite(id, !pinned);
     }),
-    [],
-    true,
   );
 
   const focusRow = (index: number) => {
@@ -254,7 +245,8 @@ export function Sidebar() {
         break;
       case "F2":
         handled();
-        setRenamingId(id);
+        // A protected page keeps its title (ED-40).
+        if (!row.node.page.readOnly) setRenamingId(id);
         break;
     }
   };
@@ -312,7 +304,9 @@ export function Sidebar() {
         >
           {workspace.status.kind === "ready" && rows.length === 0 && (
             <Text size="sm" c="var(--bw-text-muted)" className={classes.empty}>
-              {t("sidebar.empty")}
+              {workspace.archived.length > 0 && workspace.roots.length === 0
+                ? t("sidebar.allArchived")
+                : t("sidebar.empty")}
             </Text>
           )}
           <div
@@ -343,6 +337,7 @@ export function Sidebar() {
                       focused={item.index === focusedIndex}
                       renaming={renamingId === row.node.page.id}
                       onExportMarkdown={() => void data.exportMarkdown(row.node.page.id)}
+                      onExportHtml={() => void data.exportHtml(row.node.page.id)}
                       onFocus={() => setFocusedIndex(item.index)}
                       onToggle={() => setOpen(row.node.page.id, !row.expanded)}
                       onRename={(title, confirmed) => {
@@ -357,7 +352,9 @@ export function Sidebar() {
                         setRenamingId(null);
                         namingNewPage.current = null;
                       }}
-                      onStartRename={() => setRenamingId(row.node.page.id)}
+                      onStartRename={() => {
+                        if (!row.node.page.readOnly) setRenamingId(row.node.page.id);
+                      }}
                       onAddSubpage={() => void create(row.node.page.id)}
                       onAddFromTemplate={() => setPicking({ parentId: row.node.page.id })}
                       onSaveAsTemplate={
@@ -410,13 +407,24 @@ export function Sidebar() {
       </div>
       <AreaDialog editing={areaEditing} onClose={() => setAreaEditing(null)} onSave={saveArea} />
       <div className={classes.footer}>
-        <button type="button" className={classes.navRow} onClick={() => setTrashOpen(true)}>
-          <Trash2 size={16} aria-hidden />
-          <span className={classes.navLabel}>
-            {t("trash.open", { count: workspace.trash.length })}
-          </span>
-        </button>
-        <Tooltip label={`${t("settings.open")} (${keyText(mainShortcut("settings"))})`}>
+        <div className={classes.footerRows}>
+          {/* Only once there is something in it: the archive is rarely needed (NAV-27). */}
+          {workspace.archived.length > 0 && (
+            <button type="button" className={classes.navRow} onClick={openArchive}>
+              <Archive size={16} aria-hidden />
+              <span className={classes.navLabel}>
+                {t("archive.open", { count: workspace.archived.length })}
+              </span>
+            </button>
+          )}
+          <button type="button" className={classes.navRow} onClick={() => setTrashOpen(true)}>
+            <Trash2 size={16} aria-hidden />
+            <span className={classes.navLabel}>
+              {t("trash.open", { count: workspace.trash.length })}
+            </span>
+          </button>
+        </div>
+        <Tooltip label={withKeys(t("settings.open"), "settings")}>
           <ActionIcon
             variant="subtle"
             color="gray"

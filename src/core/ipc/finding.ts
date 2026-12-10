@@ -28,6 +28,11 @@ export interface SearchFilter {
   changedSince?: number;
   /** Only what was created at this moment or later (ms since 1970). */
   createdSince?: number;
+  /** Only these pages and the records of the collections among them: the pages with the tags asked
+   * for (D-144). With nothing to search for, these pages are listed. */
+  onlyPages?: string[];
+  /** Not these pages, nor the records of the collections among them (D-144). */
+  exceptPages?: string[];
 }
 
 /** A date value of a record, as the calendar shows it (M19-2, D-93). */

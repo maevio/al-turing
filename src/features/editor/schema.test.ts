@@ -26,6 +26,11 @@ const sample: Blocks = [
       { type: "text", text: " unterstrichen", styles: { underline: true } },
       { type: "text", text: " durchgestrichen", styles: { strike: true } },
       { type: "text", text: " code", styles: { code: true } },
+      { type: "text", text: " x", styles: {} },
+      { type: "text", text: "2", styles: { superscript: true } },
+      { type: "text", text: " H", styles: {} },
+      { type: "text", text: "2", styles: { subscript: true } },
+      { type: "text", text: "O", styles: {} },
     ],
   },
   {

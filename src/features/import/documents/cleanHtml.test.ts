@@ -40,6 +40,15 @@ describe("cleanHtml", () => {
     );
   });
 
+  it("keeps superscript and subscript, also when written as CSS (ED-19)", async () => {
+    const html =
+      '<p>x<sup>2</sup>, H<sub>2</sub>O, 10<span style="vertical-align: super">3</span> und ' +
+      'CO<span style="vertical-align: sub">2</span></p>';
+    expect(await cleanHtml(html, keepNoPictures)).toBe(
+      "<p>x<sup>2</sup>, H<sub>2</sub>O, 10<sup>3</sup> und CO<sub>2</sub></p>",
+    );
+  });
+
   it("keeps tables with merged cells and task boxes", async () => {
     const html =
       '<table><thead><tr><th colspan="2">Kopf</th></tr></thead><tbody><tr><td>a</td><td></td></tr></tbody></table>' +

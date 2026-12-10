@@ -1,0 +1,81 @@
+/* The print sheet (IO-14, D-144). Colors and spacing come only from the --bw-* token variables
+   (src/ui/tokens.ts); the sheet carries the light ones itself, so it prints dark on white in either
+   mode. On screen it never shows. */
+.sheet {
+  display: none;
+  /* Light form controls (checkboxes) and canvas, whatever mode the app is in. */
+  color-scheme: light;
+}
+
+@media print {
+  /* While a sheet exists, it is all there is to print: the app and its dialogs stay out. */
+  :global(html[data-printing] body > :not([data-print-sheet])) {
+    display: none;
+  }
+
+  /* The window keeps its height and hides what overflows; on paper the sheet runs over many pages. */
+  :global(html[data-printing]),
+  :global(html[data-printing] body) {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+
+  /* White paper in dark mode too; outweighs the library's rule for the dark mode. */
+  :global(html[data-printing][data-mantine-color-scheme]) {
+    color-scheme: light;
+  }
+
+  .sheet {
+    display: block;
+    color: var(--bw-text);
+    background: none;
+  }
+}
+
+@page {
+  margin: 18mm 16mm;
+}
+
+/* The title as above the page (PageTitle.module.css): the largest line, in the title font. */
+.title {
+  margin: 0 0 var(--bw-space-lg);
+  font-family: var(--bw-title-font);
+  font-variation-settings: var(--bw-title-font-settings);
+  font-size: var(--bw-font-size-display);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  break-after: avoid;
+}
+
+/* No room kept for the block handle and no plate behind the text: it starts at the margin. */
+.blocks:global(.bn-editor) {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.blocks :global(.bn-block-content[data-content-type="heading"]) {
+  break-after: avoid;
+}
+
+.blocks :global(.bn-block-content[data-content-type="image"]),
+.blocks :global(.bn-block-content[data-content-type="codeBlock"]),
+.blocks :global(.bn-block-content[data-content-type="math"]),
+.blocks :global(tr) {
+  break-inside: avoid;
+}
+
+/* Code on paper: the page's ink on a framed plate instead of the dark plate of the screen. */
+.blocks :global(.bn-block-content[data-content-type="codeBlock"]) {
+  background-color: transparent;
+  color: var(--bw-text);
+  border: 1px solid var(--bw-border-strong);
+}
+
+/* Controls do nothing on paper: the buttons of a file and a content button are left out. */
+.blocks :global([data-attachment] button),
+.blocks :global(.bn-block-content[data-content-type="contentButton"]) {
+  display: none;
+}

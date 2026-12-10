@@ -4,7 +4,7 @@
 // property comes back (CONCEPTS 3.6).
 import type { ViewFilter } from "../../core/ipc";
 import { daysIntoWeek, type WeekStart, weekStartNow } from "../../ui/weekStart";
-import { isPhase, type Phase, type Property } from "./schema";
+import { isPhase, type Phase, type Property, RELATION } from "./schema";
 import { optionsInPhases } from "./status";
 import { FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE } from "./view";
 
@@ -33,6 +33,8 @@ const NUMBER_OPS = [
   "notEmpty",
 ] as const;
 const OPTION_OPS = ["anyOption", "noOption", "empty", "notEmpty"] as const;
+// On the titles of the linked records (DB-15); whether one is linked at all.
+const RELATION_OPS = ["contains", "notContains", "empty", "notEmpty"] as const;
 // By phase: becomes the phase's options when asked, so an option added later counts right away.
 const STATUS_OPS = ["phaseIs", "phaseIsNot", ...OPTION_OPS] as const;
 const DATE_OPS = [
@@ -80,6 +82,8 @@ export function operatorsFor(field: string, properties: Property[]): readonly Fi
       return DATE_OPS;
     case "checkbox":
       return CHECKBOX_OPS;
+    case RELATION:
+      return RELATION_OPS;
     default:
       return TEXT_OPS;
   }

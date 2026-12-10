@@ -1,7 +1,8 @@
 //! Filters of the search (SR-07, D-137): below a page, by kind, by the time of the last change or of
-//! the creation. They narrow the search by words and the search by marker alike. The window in time
-//! comes from the frontend as a moment, because only the frontend knows where "today" starts for the
-//! user.
+//! the creation, and by tags (D-144). They narrow the search by words and the search by marker alike.
+//! The window in time comes from the frontend as a moment, because only the frontend knows where
+//! "today" starts for the user; tags come as the pages that carry them, because the tags live in the
+//! workspace document the frontend holds.
 
 use std::collections::HashSet;
 
@@ -44,6 +45,12 @@ pub struct SearchFilter {
     pub changed_since: Option<i64>,
     /// Only what was created at this moment or later (ms since 1970).
     pub created_since: Option<i64>,
+    /// Only these pages and the records of the collections among them: the pages with the tags
+    /// asked for (D-144).
+    pub only_pages: Option<Vec<String>>,
+    /// Not these pages, nor the records of the collections among them: the pages with the tags to
+    /// leave out (D-144).
+    pub except_pages: Option<Vec<String>>,
 }
 
 impl SearchFilter {
@@ -53,6 +60,8 @@ impl SearchFilter {
             || self.kind.is_some()
             || self.changed_since.is_some()
             || self.created_since.is_some()
+            || self.only_pages.is_some()
+            || self.except_pages.is_some()
     }
 
     fn in_time(&self, created: i64, changed: i64) -> bool {
@@ -75,6 +84,22 @@ pub fn allowed_pages(
         None => None,
     };
     let inside = |id: &str| below.as_ref().is_none_or(|below| below.contains(id));
+    let only: Option<HashSet<&str>> = filter
+        .only_pages
+        .as_ref()
+        .map(|ids| ids.iter().map(String::as_str).collect());
+    let except: HashSet<&str> = filter
+        .except_pages
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    // A record counts where its collection stands, like below a page and by kind.
+    let tagged = |ids: &[&str]| {
+        only.as_ref()
+            .is_none_or(|only| ids.iter().any(|id| only.contains(id)))
+            && !ids.iter().any(|id| except.contains(id))
+    };
     let mut allowed = HashSet::new();
 
     // The last change of a page is the later one of its entry in the tree and of its content.
@@ -93,6 +118,7 @@ pub fn allowed_pages(
     for row in rows {
         let (id, kind, created, changed) = row?;
         if inside(&id)
+            && tagged(&[id.as_str()])
             && filter.kind.is_none_or(|wanted| wanted.name() == kind)
             && filter.in_time(created, changed)
         {
@@ -119,7 +145,10 @@ pub fn allowed_pages(
         })?;
         for row in rows {
             let (id, collection, created, changed) = row?;
-            if (inside(&collection) || inside(&id)) && filter.in_time(created, changed) {
+            if (inside(&collection) || inside(&id))
+                && tagged(&[collection.as_str(), id.as_str()])
+                && filter.in_time(created, changed)
+            {
                 allowed.insert(id);
             }
         }
@@ -149,7 +178,8 @@ mod tests {
     #[test]
     fn reads_what_the_frontend_sends_and_refuses_the_rest() {
         let filter: SearchFilter = serde_json::from_str(
-            r#"{"under":"p1","kind":"database","changedSince":10,"createdSince":null}"#,
+            r#"{"under":"p1","kind":"database","changedSince":10,"createdSince":null,
+                "onlyPages":["p2"],"exceptPages":[]}"#,
         )
         .unwrap();
         assert_eq!(
@@ -159,6 +189,8 @@ mod tests {
                 kind: Some(PageKind::Database),
                 changed_since: Some(10),
                 created_since: None,
+                only_pages: Some(vec!["p2".into()]),
+                except_pages: Some(Vec::new()),
             }
         );
         assert!(filter.narrows());

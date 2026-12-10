@@ -3,14 +3,14 @@
 // the command palette, Cmd/Ctrl+W closes the tab, Ctrl+Tab and Ctrl+Shift+Tab switch; a tab can be
 // dragged to another place, and a middle click closes it.
 import { ActionIcon, Tooltip } from "@mantine/core";
-import { useHotkeys } from "@mantine/hooks";
 import { Plus, X } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { openCommandPalette } from "../features/search/CommandPalette";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
 import { useI18n } from "../i18n/I18nProvider";
-import { hotkeys, mainShortcut } from "../ui/shortcutCatalog";
-import { useShortcutText } from "../ui/useShortcutText";
+import { hotkeys } from "../ui/shortcutBindings";
+import { useShortcutLabel } from "../ui/useShortcutText";
+import { useWindowShortcuts } from "../ui/useWindowShortcuts";
 import classes from "./Layout.module.css";
 import { useViewName } from "./useViewName";
 
@@ -26,19 +26,15 @@ export function TabBar() {
   const { t } = useI18n();
   const workspace = useWorkspace();
   const [dragged, setDragged] = useState<string | null>(null);
-  const keyText = useShortcutText();
+  const withKeys = useShortcutLabel();
   const newTab = () => openNewTab(workspace);
   // The keys work with a single tab too, when the row itself is not shown.
-  useHotkeys(
-    [
-      ...hotkeys("newTab", newTab),
-      ...hotkeys("closeTab", () => workspace.closeTab(workspace.activeTabId)),
-      ...hotkeys("nextTab", () => workspace.cycleTab(1)),
-      ...hotkeys("previousTab", () => workspace.cycleTab(-1)),
-    ],
-    [],
-    true,
-  );
+  useWindowShortcuts([
+    ...hotkeys("newTab", newTab),
+    ...hotkeys("closeTab", () => workspace.closeTab(workspace.activeTabId)),
+    ...hotkeys("nextTab", () => workspace.cycleTab(1)),
+    ...hotkeys("previousTab", () => workspace.cycleTab(-1)),
+  ]);
   const label = useViewName(workspace.tabs.map((tab) => tab.pageId));
   if (workspace.tabs.length < 2) return null;
 
@@ -97,7 +93,7 @@ export function TabBar() {
           );
         })}
       </div>
-      <Tooltip label={`${t("tabs.new")} (${keyText(mainShortcut("newTab"))})`}>
+      <Tooltip label={withKeys(t("tabs.new"), "newTab")}>
         <ActionIcon
           variant="subtle"
           color="gray"

@@ -10,7 +10,11 @@ const dialog = (page: Page) => page.getByRole("dialog", { name: "Export und Impo
 /** Export and import live in the settings (M5-4). */
 async function useMenu(
   page: Page,
-  item: "Alles exportieren …" | "Export importieren …" | "Alles als Markdown exportieren …",
+  item:
+    | "Alles exportieren …"
+    | "Export importieren …"
+    | "Alles als Markdown exportieren …"
+    | "Alles als HTML exportieren …",
 ) {
   await page.getByRole("button", { name: "Einstellungen" }).click();
   const settings = page.getByRole("dialog", { name: "Einstellungen" });
@@ -21,6 +25,8 @@ async function useMenu(
 /** Closes the result and then the settings below it. */
 async function closeResult(page: Page) {
   await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  // Escape belongs to the dialog on top until it has gone (the focus is still in it until then).
+  await expect(dialog(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Einstellungen" })).toBeHidden();
 }
@@ -70,7 +76,9 @@ test("IO-15 an export imported into an empty workspace brings the pages back", a
   await expect(editor(page)).toHaveText("Kürbissuppe mit Ingwer");
 });
 
-test("IO-11 Markdown of everything or of one page with its sub-pages", async ({ page }) => {
+test("IO-11 IO-13 Markdown and HTML of everything or of one page with its sub-pages", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByText("Noch keine Seiten.")).toBeVisible();
   for (const title of ["Haushalt", "Garten"]) {
@@ -100,4 +108,16 @@ test("IO-11 Markdown of everything or of one page with its sub-pages", async ({ 
   await page.getByRole("menuitem", { name: "Als Markdown exportieren …" }).click();
   await expect(dialog(page)).toContainText("Markdown gespeichert – Seiten: 2");
   await expect(dialog(page)).toContainText(/Haushalt-Markdown-/);
+  await closeResult(page);
+
+  // The HTML export (IO-13, D-147) is offered in the same places.
+  await useMenu(page, "Alles als HTML exportieren …");
+  await expect(dialog(page)).toContainText("HTML gespeichert – Seiten: 3");
+  await expect(dialog(page)).toContainText(/alturing-HTML-\d{4}-\d{2}-\d{2}\.zip/);
+  await closeResult(page);
+  await tree.getByRole("treeitem", { name: "Haushalt" }).hover();
+  await page.getByRole("button", { name: "Aktionen für „Haushalt“" }).click();
+  await page.getByRole("menuitem", { name: "Als HTML exportieren …" }).click();
+  await expect(dialog(page)).toContainText("HTML gespeichert – Seiten: 2");
+  await expect(dialog(page)).toContainText(/Haushalt-HTML-/);
 });

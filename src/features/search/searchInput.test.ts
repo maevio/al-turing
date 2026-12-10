@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchPieces } from "./searchInput";
+import { searchPieces, splitTags } from "./searchInput";
 
 describe("search input (SR-06)", () => {
   it("reads words, phrases, what to leave out and what counts in the title", () => {
@@ -24,5 +24,30 @@ describe("search input (SR-06)", () => {
     expect(searchPieces('"offen')).toEqual([
       { text: "offen", phrase: true, excluded: false, titleOnly: false },
     ]);
+  });
+
+  it("takes the tag: pieces out and leaves the rest as typed (D-144)", () => {
+    expect(splitTags('plan TAG:Urlaub -tag:"Projekt Alpha" titel:neu')).toEqual({
+      text: "plan   titel:neu",
+      tags: [
+        { name: "Urlaub", excluded: false, growing: false },
+        { name: "Projekt Alpha", excluded: true, growing: false },
+      ],
+    });
+    // A tag typed last grows like the last word; one to leave out or in quotes does not.
+    expect(splitTags("plan tag:Pro").tags).toEqual([
+      { name: "Pro", excluded: false, growing: true },
+    ]);
+    expect(splitTags("tag:Pro ").tags[0]?.growing).toBe(false);
+    expect(splitTags("-tag:Pro").tags[0]?.growing).toBe(false);
+    expect(splitTags('tag:"Pro').tags).toEqual([{ name: "Pro", excluded: false, growing: false }]);
+  });
+
+  it("keeps tag: as text inside a phrase and without a name", () => {
+    expect(splitTags('"mit tag:x drin" titel:"a tag:b"')).toEqual({
+      text: '"mit tag:x drin" titel:"a tag:b"',
+      tags: [],
+    });
+    expect(splitTags("tag: -tag:")).toEqual({ text: "tag: -tag:", tags: [] });
   });
 });

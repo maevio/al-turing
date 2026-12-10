@@ -3,6 +3,8 @@ import * as Y from "yjs";
 import {
   addOption,
   addProperty,
+  addRelation,
+  addReverseRelation,
   changePropertyType,
   deleteOption,
   deleteProperty,
@@ -123,6 +125,9 @@ describe("collection schema (DB-33)", () => {
       bar: false,
       withTime: false,
       range: false,
+      target: null,
+      reverse: null,
+      reverseOf: null,
     });
     setPropertyConfig(doc, id, "numberStyle", "EUR");
     setPropertyConfig(doc, id, "bar", true);
@@ -131,5 +136,28 @@ describe("collection schema (DB-33)", () => {
     const stored = entry?.get("config") as Y.Map<unknown>;
     stored.set("numberStyle", "from the future");
     expect(properties(doc)[0]?.config.numberStyle).toBe("plain");
+  });
+
+  it("a relation names its target collection (DB-15)", () => {
+    const doc = new Y.Doc();
+    addProperty(doc, "Notiz", "text");
+    const id = addRelation(doc, "Personen", "collection-2");
+    const relation = properties(doc).find((property) => property.id === id);
+    expect(relation).toMatchObject({ name: "Personen", type: "relation" });
+    expect(relation?.config).toMatchObject({ target: "collection-2", reverse: null });
+    // At the end, like any new property.
+    expect(properties(doc).at(-1)?.id).toBe(id);
+  });
+
+  it("adds the reverse side of a two-way relation, pointing at the owning property", () => {
+    const doc = new Y.Doc();
+    const id = addReverseRelation(doc, "Projekte", "collection-1", "owner-1");
+    const reverse = properties(doc).find((property) => property.id === id);
+    expect(reverse).toMatchObject({ name: "Projekte", type: "relation" });
+    expect(reverse?.config).toMatchObject({
+      target: "collection-1",
+      reverseOf: "owner-1",
+      reverse: null,
+    });
   });
 });

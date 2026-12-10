@@ -255,6 +255,54 @@ fn start_backup_timer(handle: tauri::AppHandle) {
     }
 }
 
+/// Brings the main window into view: shown, no longer minimized, in front. A second launch does
+/// this, on Windows also when the window sits minimized in the taskbar.
+fn bring_to_front(handle: &tauri::AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Shows the main window if it is still hidden, without bringing it to the front.
+fn show_if_hidden(handle: &tauri::AppHandle) {
+    if let Some(window) = handle.get_webview_window("main")
+        && window.is_visible().is_ok_and(|visible| !visible)
+    {
+        let _ = window.show();
+    }
+}
+
+/// Whether the main window is set to open hidden (on Windows: tauri.windows.conf.json, D-146).
+fn opens_hidden(handle: &tauri::AppHandle) -> bool {
+    handle
+        .config()
+        .app
+        .windows
+        .iter()
+        .any(|window| window.label == "main" && !window.visible)
+}
+
+/// A window that opens hidden shows once the app has drawn (D-146). Should the app never get that
+/// far, it shows after a few seconds all the same. A window that opens visible is left alone, so a
+/// window minimized or hidden right after the start stays that way.
+fn show_window_later(handle: tauri::AppHandle) {
+    if !opens_hidden(&handle) {
+        return;
+    }
+    let fallback = handle.clone();
+    let spawned = std::thread::Builder::new()
+        .name("show-window".into())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            show_if_hidden(&handle);
+        });
+    if spawned.is_err() {
+        show_if_hidden(&fallback);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     commands::mark_process_start();
@@ -263,9 +311,7 @@ pub fn run() {
         // Must come first; with its deep-link feature it hands links opened while the app runs to
         // the deep-link plugin below (D-107).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-            }
+            bring_to_front(app);
         }))
         // Deep links `alturing://…` (NAV-23): registered with the system by the installed package
         // only; development builds register nothing. Used from Rust only, no frontend permissions.
@@ -314,6 +360,7 @@ pub fn run() {
                     commands::links::accept(app.handle(), urls.iter().map(ToString::to_string));
                 }
             }
+            show_window_later(app.handle().clone());
             commands::enigma::start_idle_watch(app.handle().clone());
             start_backup_timer(app.handle().clone());
             commands::outside::start_watch(app.handle().clone());
@@ -383,6 +430,7 @@ pub fn run() {
             commands::import::import_start,
             commands::import::import_cancel,
             commands::export_markdown,
+            commands::export_html,
             commands::storage::get_settings,
             commands::storage::set_backup_interval,
             commands::storage::choose_second_location,
@@ -449,6 +497,8 @@ pub fn run() {
             commands::mail::mail_drafts,
             commands::mail::mail_delete_draft,
             commands::save_rescue_file,
+            commands::save_shortcuts_file,
+            commands::open_shortcuts_file,
             commands::register_close_guard,
             commands::confirm_close,
             commands::selftest_scenario,

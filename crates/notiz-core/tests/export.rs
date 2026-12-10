@@ -100,9 +100,10 @@ fn sample(workspace: &Workspace) -> Vec<String> {
     // Favorites are a field of the page (NAV-06), also on a page in the trash.
     save_tree(workspace, tree.set_favorite(&report, "a0"));
     save_tree(workspace, tree.set_favorite(&old, "a1"));
-    // A page in the tree whose content document was never written.
+    // A page in the tree whose content document was never written, in the archive (NAV-27).
     let empty = workspace.create_doc(DocKind::Page).unwrap();
     save_tree(workspace, tree.set_title(&empty, "Leer"));
+    save_tree(workspace, tree.archive(&empty, 8_000));
     workspace
         .put_attachment(&[0, 1, 2, 3, 250, 251], "image/png", Some("Foto.png"))
         .unwrap();
@@ -162,19 +163,20 @@ fn ds_t18_export_import_export_is_byte_identical() {
         txn.apply_update(yrs::Update::decode_v1(&state).unwrap())
             .unwrap();
     }
-    let favorite = |id: &str| {
+    let field = |id: &str, key: &str| {
         let txn = tree.transact();
         let pages = txn.get_map("pages").unwrap();
         match pages.get(&txn, id) {
-            Some(yrs::Out::YMap(entry)) => {
-                entry.get(&txn, "favoriteKey").map(|v| v.to_string(&txn))
-            }
+            Some(yrs::Out::YMap(entry)) => entry.get(&txn, key).map(|v| v.to_string(&txn)),
             _ => None,
         }
     };
-    assert_eq!(favorite(&pages[0]).as_deref(), Some("a0"));
-    assert_eq!(favorite(&pages[2]).as_deref(), Some("a1"));
-    assert_eq!(favorite(&pages[1]), None);
+    assert_eq!(field(&pages[0], "favoriteKey").as_deref(), Some("a0"));
+    assert_eq!(field(&pages[2], "favoriteKey").as_deref(), Some("a1"));
+    assert_eq!(field(&pages[1], "favoriteKey"), None);
+    // So does the archive's mark (NAV-27).
+    assert_eq!(field(&pages[3], "archivedAt").as_deref(), Some("8000"));
+    assert_eq!(field(&pages[0], "archivedAt"), None);
     let hash = notiz_core::attachments::sha256_hex(&[0, 1, 2, 3, 250, 251]);
     assert_eq!(
         imported.attachment(&hash).unwrap(),
@@ -436,6 +438,159 @@ fn ds_t43_paragraph_markers_and_their_definitions_survive_export_and_import() {
         read(&tree_copy, "markerDefs", "m1", "sortKey").as_deref(),
         Some("1")
     );
+    // And exporting again gives the same archive.
+    assert_eq!(
+        std::fs::read(&archive).unwrap(),
+        export_bytes(&imported, &dir.path().join("again.zip"))
+    );
+    original.close().unwrap();
+    imported.close().unwrap();
+}
+
+/// Page tags (NAV-22, D-144): definitions in `tagDefs` (a deleted one too) and one entry per
+/// assignment in `pageTags`, both maps of the workspace document.
+#[test]
+fn ds_t66_page_tags_survive_export_and_import() {
+    let (dir, original) = open();
+    let tree = Tree::new();
+    let page = add_page(&original, &tree, "Reise", "Koffer packen");
+    let tree_doc = Doc::new();
+    {
+        let state = original.load_state(original.workspace_doc_id()).unwrap();
+        tree_doc
+            .transact_mut()
+            .apply_update(Update::decode_v1(&state).unwrap())
+            .unwrap();
+    }
+    let before = tree_doc.transact().state_vector();
+    {
+        let defs = tree_doc.get_or_insert_map("tagDefs");
+        let assigned = tree_doc.get_or_insert_map("pageTags");
+        let mut txn = tree_doc.transact_mut();
+        let entry = defs.insert(&mut txn, "tag-1", yrs::MapPrelim::default());
+        entry.insert(&mut txn, "name", "Urlaub");
+        entry.insert(&mut txn, "color", "blue");
+        entry.insert(&mut txn, "createdAt", 1_794_000_000_000.0);
+        let gone = defs.insert(&mut txn, "tag-2", yrs::MapPrelim::default());
+        gone.insert(&mut txn, "name", "Alt");
+        gone.insert(&mut txn, "deletedAt", 1_794_000_000_001.0);
+        assigned.insert(&mut txn, format!("{page}:tag-1"), 1_794_000_000_002.0);
+        assigned.insert(&mut txn, format!("{page}:tag-2"), 1_794_000_000_003.0);
+    }
+    save_tree(&original, tree_doc.transact().encode_diff_v1(&before));
+
+    let archive = dir.path().join("tags.zip");
+    original.export_archive(&archive).unwrap();
+    let (_other, imported) = open();
+    imported.import_archive(&archive).unwrap();
+
+    let copy = Doc::new();
+    let state = imported.load_state(imported.workspace_doc_id()).unwrap();
+    copy.transact_mut()
+        .apply_update(Update::decode_v1(&state).unwrap())
+        .unwrap();
+    {
+        let txn = copy.transact();
+        let text =
+            |entry: &yrs::MapRef, field: &str| entry.get(&txn, field).map(|v| v.to_string(&txn));
+        let defs = txn.get_map("tagDefs").unwrap();
+        let Some(yrs::Out::YMap(entry)) = defs.get(&txn, "tag-1") else {
+            panic!("the tag is missing after the import");
+        };
+        assert_eq!(text(&entry, "name").as_deref(), Some("Urlaub"));
+        assert_eq!(text(&entry, "color").as_deref(), Some("blue"));
+        let Some(yrs::Out::YMap(gone)) = defs.get(&txn, "tag-2") else {
+            panic!("the deleted tag is missing after the import");
+        };
+        assert_eq!(text(&gone, "deletedAt").as_deref(), Some("1794000000001"));
+        let assigned = txn.get_map("pageTags").unwrap();
+        assert_eq!(assigned.len(&txn), 2);
+        assert_eq!(
+            assigned
+                .get(&txn, &format!("{page}:tag-1"))
+                .map(|v| v.to_string(&txn))
+                .as_deref(),
+            Some("1794000000002")
+        );
+    }
+    // And exporting again gives the same archive.
+    assert_eq!(
+        std::fs::read(&archive).unwrap(),
+        export_bytes(&imported, &dir.path().join("again.zip"))
+    );
+    original.close().unwrap();
+    imported.close().unwrap();
+}
+
+/// Saved searches (SR-12, D-148): entries of the workspace map `savedSearches` (a deleted one too)
+/// keep their name, input and filters through export and import.
+#[test]
+fn ds_t72_saved_searches_survive_export_and_import() {
+    let (dir, original) = open();
+    let tree = Tree::new();
+    let page = add_page(&original, &tree, "Haushalt", "Kühlschrank reparieren");
+    let tree_doc = Doc::new();
+    {
+        let state = original.load_state(original.workspace_doc_id()).unwrap();
+        tree_doc
+            .transact_mut()
+            .apply_update(Update::decode_v1(&state).unwrap())
+            .unwrap();
+    }
+    let before = tree_doc.transact().state_vector();
+    {
+        let searches = tree_doc.get_or_insert_map("savedSearches");
+        let mut txn = tree_doc.transact_mut();
+        let entry = searches.insert(&mut txn, "search-1", yrs::MapPrelim::default());
+        entry.insert(&mut txn, "name", "Kühlschrank");
+        entry.insert(&mut txn, "query", "kuehlschrank -keller tag:Haus");
+        entry.insert(&mut txn, "place", page.as_str());
+        entry.insert(&mut txn, "kind", "flow");
+        entry.insert(&mut txn, "period", "changed:7");
+        entry.insert(&mut txn, "tag", "all");
+        entry.insert(&mut txn, "archived", true);
+        entry.insert(&mut txn, "createdAt", 1_794_000_000_000.0);
+        let gone = searches.insert(&mut txn, "search-2", yrs::MapPrelim::default());
+        gone.insert(&mut txn, "name", "Alt");
+        gone.insert(&mut txn, "deletedAt", 1_794_000_000_001.0);
+    }
+    save_tree(&original, tree_doc.transact().encode_diff_v1(&before));
+
+    let archive = dir.path().join("searches.zip");
+    original.export_archive(&archive).unwrap();
+    let (_other, imported) = open();
+    imported.import_archive(&archive).unwrap();
+
+    let copy = Doc::new();
+    let state = imported.load_state(imported.workspace_doc_id()).unwrap();
+    copy.transact_mut()
+        .apply_update(Update::decode_v1(&state).unwrap())
+        .unwrap();
+    {
+        let txn = copy.transact();
+        let text =
+            |entry: &yrs::MapRef, field: &str| entry.get(&txn, field).map(|v| v.to_string(&txn));
+        let searches = txn.get_map("savedSearches").unwrap();
+        let Some(yrs::Out::YMap(entry)) = searches.get(&txn, "search-1") else {
+            panic!("the saved search is missing after the import");
+        };
+        assert_eq!(text(&entry, "name").as_deref(), Some("Kühlschrank"));
+        assert_eq!(
+            text(&entry, "query").as_deref(),
+            Some("kuehlschrank -keller tag:Haus")
+        );
+        assert_eq!(text(&entry, "place").as_deref(), Some(page.as_str()));
+        assert_eq!(text(&entry, "kind").as_deref(), Some("flow"));
+        assert_eq!(text(&entry, "period").as_deref(), Some("changed:7"));
+        assert!(matches!(
+            entry.get(&txn, "archived"),
+            Some(yrs::Out::Any(yrs::Any::Bool(true)))
+        ));
+        let Some(yrs::Out::YMap(gone)) = searches.get(&txn, "search-2") else {
+            panic!("the deleted saved search is missing after the import");
+        };
+        assert_eq!(text(&gone, "deletedAt").as_deref(), Some("1794000000001"));
+    }
     // And exporting again gives the same archive.
     assert_eq!(
         std::fs::read(&archive).unwrap(),

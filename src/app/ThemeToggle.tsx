@@ -3,14 +3,14 @@
 // in localStorage, public/color-scheme.js applies it before the first paint, and the window's own
 // frame follows here.
 import { ActionIcon, Tooltip, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { useHotkeys } from "@mantine/hooks";
 import { Moon, Sun } from "lucide-react";
 import { useEffect } from "react";
 import { setWindowTheme } from "../core/ipc";
 import { useI18n } from "../i18n/I18nProvider";
-import { hotkeys, mainShortcut } from "../ui/shortcutCatalog";
-import { isMac } from "../ui/shortcuts";
+import { hotkeys, mainShortcut } from "../ui/shortcutBindings";
+import { ariaKeys } from "../ui/shortcuts";
 import { useShortcutText } from "../ui/useShortcutText";
+import { useWindowShortcuts } from "../ui/useWindowShortcuts";
 
 /** Keeps the window frame in step with the chosen design; "auto" hands it back to the system. */
 export function useWindowTheme(): void {
@@ -30,18 +30,19 @@ export function ThemeToggle() {
   const dark = computed === "dark";
   const toggle = () => setColorScheme(dark ? "light" : "dark");
   useWindowTheme();
-  useHotkeys(hotkeys("theme", toggle), [], true);
+  useWindowShortcuts(hotkeys("theme", toggle));
 
   const label = t(dark ? "theme.toLight" : "theme.toDark");
-  const keys = keyText(mainShortcut("theme"));
+  const shortcut = mainShortcut("theme");
+  const keys = keyText(shortcut);
   return (
-    <Tooltip label={`${label} (${keys})`} openDelay={400}>
+    <Tooltip label={keys ? `${label} (${keys})` : label} openDelay={400}>
       <ActionIcon
         variant="subtle"
         color="gray"
         size="sm"
         aria-label={label}
-        aria-keyshortcuts={isMac ? "Meta+Shift+L" : "Control+Shift+L"}
+        aria-keyshortcuts={ariaKeys(shortcut)}
         data-scheme={computed}
         onClick={toggle}
       >

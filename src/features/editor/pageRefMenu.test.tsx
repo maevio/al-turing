@@ -34,7 +34,7 @@ describe("page link menu", () => {
     const insert = vi.fn();
     const items = pageRefItems(" Neues Ziel ", {
       pages,
-      visibleIds: visible,
+      treeIds: visible,
       untitled: "Ohne Titel",
       group: "Seiten",
       createLabel: (title) => `Neue Seite „${title}“ anlegen`,

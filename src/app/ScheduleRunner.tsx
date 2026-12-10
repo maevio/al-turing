@@ -78,11 +78,12 @@ export function ScheduleRunner() {
       },
       recordTemplate: async (collectionId, id) => {
         if (!current.pages.has(collectionId)) return { kind: "unknown" };
-        if (!current.visibleIds.has(collectionId)) return { kind: "resting" };
+        // A collection in the trash or the archive rests, and so do its schedules (NAV-27).
+        if (!current.treeIds.has(collectionId)) return { kind: "resting" };
         const template = (await recordTemplates(collectionId)).find((row) => row.id === id);
         return template ? { kind: "ready", template } : { kind: "resting" };
       },
-      inTree: (pageId) => current.visibleIds.has(pageId),
+      inTree: (pageId) => current.treeIds.has(pageId),
       hasMark: (mark) => {
         for (const page of current.pages.values()) if (page.scheduled === mark) return true;
         return false;

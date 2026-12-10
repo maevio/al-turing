@@ -19,6 +19,7 @@ import {
 } from "../../ui/dateFormat";
 import classes from "./DateChip.module.css";
 import { dayFromWords } from "./dayWords";
+import { useEditable } from "./pageLock";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -149,7 +150,7 @@ function DayEditor(props: {
 export const dateChip = createReactInlineContentSpec(config, {
   render: function DateChip({ inlineContent, updateInlineContent, editor }) {
     const i18n = useOptionalI18n();
-    const editable = editor.isEditable && i18n !== null;
+    const editable = useEditable(editor) && i18n !== null;
     const [opened, setOpened] = useState(() => editable && takeFresh());
     const day = inlineContent.props.day;
     const language = i18n?.language ?? interfaceLanguage();

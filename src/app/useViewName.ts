@@ -10,6 +10,7 @@ import {
   HOME_VIEW,
   MAIL_VIEW,
   MARKERS_VIEW,
+  TAGS_VIEW,
   TEMPLATES_VIEW,
 } from "../features/workspace/views";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
@@ -51,6 +52,7 @@ export function useViewName(ids: (string | null)[]): (id: string | null) => stri
     if (id === null || id === HOME_VIEW) return t("home.label");
     if (id === CALENDAR_VIEW) return t("calendar.title");
     if (id === MARKERS_VIEW) return t("markers.overview.title");
+    if (id === TAGS_VIEW) return t("tags.title");
     if (id === ENIGMA_VIEW) return t("enigma.title");
     if (id === TEMPLATES_VIEW) return t("templates.title");
     if (id === CALCULATOR_VIEW) return t("calculator.title");

@@ -3,18 +3,23 @@
 // a command, and the last row hands the words on to the search through all text. Arrows and Enter
 // choose; a page opens with the cursor in its text.
 import { useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { useHotkeys } from "@mantine/hooks";
 import {
+  Archive,
+  ArchiveRestore,
+  BookmarkCheck,
   Calculator,
   Copy,
   CornerDownLeft,
   Files,
+  Highlighter,
   House,
   Keyboard,
   KeyRound,
   Languages,
   LayoutGrid,
   LayoutTemplate,
+  Lock,
+  LockOpen,
   type LucideIcon,
   Mail,
   Moon,
@@ -22,6 +27,7 @@ import {
   PanelLeft,
   PenLine,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   Settings,
@@ -29,7 +35,7 @@ import {
   Star,
   Sun,
   Table2,
-  Tags,
+  Tag,
   TextSearch,
   Trash2,
   ZoomIn,
@@ -39,17 +45,22 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "r
 import { useI18n } from "../../i18n/I18nProvider";
 import { DEFAULT_ZOOM, setInterfaceZoom, stepInterfaceZoom } from "../../ui/interfaceZoom";
 import { PaletteDialog } from "../../ui/PaletteDialog";
-import { hotkeys, mainShortcut } from "../../ui/shortcutCatalog";
-import type { Shortcut } from "../../ui/shortcuts";
+import { hotkeys, isShortcutPress, mainShortcut } from "../../ui/shortcutBindings";
+import { SHORTCUTS, type ShortcutId } from "../../ui/shortcutCatalog";
 import { useShortcutText } from "../../ui/useShortcutText";
+import { useWindowShortcuts } from "../../ui/useWindowShortcuts";
+import { openArchive } from "../archive/archiveRequest";
+import { useArchivePage } from "../archive/useArchivePage";
 import { openSettings } from "../settings/openSettings";
 import { runSidebarCommand } from "../sidebar/sidebarCommands";
 import { toggleSidebar, useSidebarLayout } from "../sidebar/sidebarLayout";
 import { canDuplicate } from "../workspace/duplicate";
 import { PageIcon } from "../workspace/PageIcon";
+import { canPrint, requestPrint } from "../workspace/printRequest";
 import { useRecentPages } from "../workspace/recentPages";
 import { findNode, type TreeNode } from "../workspace/tree";
 import { useDuplicatePage } from "../workspace/useDuplicatePage";
+import { canProtect } from "../workspace/useProtection";
 import {
   CALCULATOR_VIEW,
   CALENDAR_VIEW,
@@ -57,11 +68,12 @@ import {
   HOME_VIEW,
   MAIL_VIEW,
   MARKERS_VIEW,
+  TAGS_VIEW,
   TEMPLATES_VIEW,
 } from "../workspace/views";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { fold } from "./fold";
-import { openGlobalSearch } from "./GlobalSearch";
+import { openGlobalSearch, runSavedSearch } from "./GlobalSearch";
 import { Marked } from "./Marked";
 import classes from "./SearchDialog.module.css";
 import { prepare, rank, type SwitcherHit, type SwitcherPage } from "./switcherRanking";
@@ -75,7 +87,8 @@ interface Command {
   id: string;
   label: string;
   icon: LucideIcon;
-  keys?: Shortcut;
+  /** Its entry in the list of shortcuts, for the key shown and, for a command, run. */
+  shortcut?: ShortcutId;
   run: () => void;
   /** Keeps the palette open for the next choice (a new tab asks what to show in it). */
   stays?: boolean;
@@ -137,19 +150,17 @@ export function CommandPalette() {
     setOpened(true);
   }, []);
   // Works everywhere, also while typing in the editor (like KB-01).
-  useHotkeys(
+  useWindowShortcuts(
     hotkeys(
       "palette",
       (event) => {
-        // Cmd/Ctrl+O is the palette's alone; Cmd/Ctrl+K can belong to what one is writing.
-        if (event.key.toLowerCase() === "k" && keyBelongsToEditing(event)) return;
+        // The link key (Cmd/Ctrl+K) can belong to what one is writing; the palette's other keys not.
+        if (isShortcutPress(event, mainShortcut("link")) && keyBelongsToEditing(event)) return;
         event.preventDefault();
         show();
       },
       { preventDefault: false },
     ),
-    [],
-    true,
   );
   useEffect(() => {
     openRequests.addEventListener("open", show);
@@ -184,21 +195,26 @@ export function CommandPalette() {
     [workspace.roots, openId],
   );
   const duplicate = useDuplicatePage();
+  const archivePage = useArchivePage();
+  // The archived page the open page lies in the archive with (NAV-27), maybe the page itself.
+  const openOwner = openId ? workspace.archiveOwners.get(openId) : undefined;
   const duplicateCommand = (withSubpages: boolean): Command[] =>
     openNode && canDuplicate(openNode, withSubpages)
       ? [
           {
             id: withSubpages ? "duplicateWithSubpages" : "duplicate",
+            shortcut: withSubpages ? "duplicateWithSubpages" : "duplicatePage",
             label: t(withSubpages ? "palette.duplicateWithSubpages" : "palette.duplicate"),
             icon: withSubpages ? Files : Copy,
             run: () => duplicate(openNode.page, withSubpages),
           },
         ]
       : [];
-  const view = (id: string, label: string, icon: LucideIcon): Command => ({
+  const view = (id: string, label: string, icon: LucideIcon, shortcut: ShortcutId): Command => ({
     id,
     label,
     icon,
+    shortcut,
     run: () => workspace.select(id),
   });
   const commands: Command[] = [
@@ -206,72 +222,135 @@ export function CommandPalette() {
       id: "newPage",
       label: t("sidebar.newPage"),
       icon: SquarePen,
-      keys: mainShortcut("newPage"),
+      shortcut: "newPage",
       run: () => runSidebarCommand("newPage"),
     },
     {
       id: "today",
       label: t("daily.today"),
       icon: NotebookPen,
-      keys: mainShortcut("today"),
+      shortcut: "today",
       run: () => runSidebarCommand("todayNote"),
     },
     {
       id: "search",
       label: t("globalSearch.open"),
       icon: TextSearch,
-      keys: mainShortcut("search"),
+      shortcut: "search",
       run: () => openGlobalSearch(),
     },
     {
       id: "newCollection",
+      shortcut: "newCollection",
       label: t("sidebar.newCollection"),
       icon: Table2,
       run: () => runSidebarCommand("newCollection"),
     },
     {
       id: "newCanvas",
+      shortcut: "newCanvas",
       label: t("sidebar.newCanvas"),
       icon: PenLine,
       run: () => runSidebarCommand("newCanvas"),
     },
     {
       id: "newFromTemplate",
+      shortcut: "newFromTemplate",
       label: t("templates.newPage"),
       icon: LayoutTemplate,
       run: () => runSidebarCommand("newFromTemplate"),
     },
     {
       id: "newArea",
+      shortcut: "newArea",
       label: t("area.new"),
       icon: LayoutGrid,
       run: () => runSidebarCommand("newArea"),
     },
-    view(HOME_VIEW, t("sidebar.home"), House),
-    view(CALENDAR_VIEW, t("sidebar.calendar"), LayoutGrid),
-    view(MARKERS_VIEW, t("sidebar.markers"), Tags),
-    view(MAIL_VIEW, t("sidebar.mail"), Mail),
-    view(ENIGMA_VIEW, t("sidebar.enigma"), KeyRound),
-    view(CALCULATOR_VIEW, t("sidebar.calculator"), Calculator),
-    view(TEMPLATES_VIEW, t("templates.title"), LayoutTemplate),
-    ...(openPage && !openPage.template && openId && workspace.visibleIds.has(openId)
+    view(HOME_VIEW, t("sidebar.home"), House, "openHome"),
+    view(CALENDAR_VIEW, t("sidebar.calendar"), LayoutGrid, "openCalendar"),
+    view(MARKERS_VIEW, t("sidebar.markers"), Highlighter, "openMarkers"),
+    view(TAGS_VIEW, t("sidebar.tags"), Tag, "openTags"),
+    view(MAIL_VIEW, t("sidebar.mail"), Mail, "openMail"),
+    view(ENIGMA_VIEW, t("sidebar.enigma"), KeyRound, "openPasswords"),
+    view(CALCULATOR_VIEW, t("sidebar.calculator"), Calculator, "openCalculator"),
+    view(TEMPLATES_VIEW, t("templates.title"), LayoutTemplate, "openTemplates"),
+    ...(openPage && openId && workspace.treeIds.has(openId)
       ? [
           {
             id: "favorite",
             label: t(pinned ? "sidebar.removeFavorite" : "sidebar.addFavorite"),
             icon: Star,
-            keys: mainShortcut("favorite"),
+            shortcut: "favorite",
             run: () => workspace.setFavorite(openId, !pinned),
+          } satisfies Command,
+        ]
+      : []),
+    // Protecting the open page or lifting its protection (ED-40).
+    ...(openPage && openId && canProtect(openPage) && workspace.visibleIds.has(openId)
+      ? [
+          {
+            id: "readOnly",
+            shortcut: "protectPage",
+            label: t(openPage.readOnly ? "readOnly.lift" : "readOnly.protect"),
+            icon: openPage.readOnly ? LockOpen : Lock,
+            run: () => workspace.setReadOnly(openId, !openPage.readOnly),
           } satisfies Command,
         ]
       : []),
     ...duplicateCommand(false),
     ...duplicateCommand(true),
+    // The archive (NAV-27): the open page into it or back out, and the list itself.
+    ...(openPage && openId && workspace.treeIds.has(openId)
+      ? [
+          {
+            id: "archive",
+            shortcut: "archivePage",
+            label: t("palette.archive"),
+            icon: Archive,
+            run: () => archivePage(openPage),
+          } satisfies Command,
+        ]
+      : []),
+    ...(openOwner
+      ? [
+          {
+            id: "unarchive",
+            shortcut: "unarchivePage",
+            label: t("palette.unarchive"),
+            icon: ArchiveRestore,
+            run: () => workspace.unarchive(openOwner),
+          } satisfies Command,
+        ]
+      : []),
+    ...(workspace.archived.length > 0
+      ? [
+          {
+            id: "openArchive",
+            shortcut: "openArchive",
+            label: t("palette.openArchive"),
+            icon: Archive,
+            run: openArchive,
+          } satisfies Command,
+        ]
+      : []),
+    // Printing the open block page, also as a PDF (IO-14).
+    ...(openPage && openId && canPrint(openPage) && workspace.visibleIds.has(openId)
+      ? [
+          {
+            id: "print",
+            label: t("palette.print"),
+            icon: Printer,
+            shortcut: "print",
+            run: () => requestPrint(openId),
+          } satisfies Command,
+        ]
+      : []),
     {
       id: "newTab",
       label: t("tabs.new"),
       icon: Plus,
-      keys: mainShortcut("newTab"),
+      shortcut: "newTab",
       run: () => workspace.openInNewTab(null),
       stays: true,
     },
@@ -279,39 +358,40 @@ export function CommandPalette() {
       id: "sidebar",
       label: t(sidebar.hidden ? "sidebar.show" : "sidebar.hide"),
       icon: PanelLeft,
-      keys: mainShortcut("sidebar"),
+      shortcut: "sidebar",
       run: toggleSidebar,
     },
     {
       id: "theme",
       label: t(dark ? "theme.toLight" : "theme.toDark"),
       icon: dark ? Sun : Moon,
-      keys: mainShortcut("theme"),
+      shortcut: "theme",
       run: () => setColorScheme(dark ? "light" : "dark"),
     },
     {
       id: "zoomIn",
       label: t("palette.zoomIn"),
       icon: ZoomIn,
-      keys: mainShortcut("zoomIn"),
+      shortcut: "zoomIn",
       run: () => stepInterfaceZoom(1),
     },
     {
       id: "zoomOut",
       label: t("palette.zoomOut"),
       icon: ZoomOut,
-      keys: mainShortcut("zoomOut"),
+      shortcut: "zoomOut",
       run: () => stepInterfaceZoom(-1),
     },
     {
       id: "zoomReset",
       label: t("palette.zoomReset"),
       icon: RotateCcw,
-      keys: mainShortcut("zoomReset"),
+      shortcut: "zoomReset",
       run: () => setInterfaceZoom(DEFAULT_ZOOM),
     },
     {
       id: "language",
+      shortcut: "switchLanguage",
       label: t("palette.language"),
       icon: Languages,
       run: () => setLanguage(language === "de" ? "en" : "de"),
@@ -320,22 +400,50 @@ export function CommandPalette() {
       id: "settings",
       label: t("settings.open"),
       icon: Settings,
-      keys: mainShortcut("settings"),
+      shortcut: "settings",
       run: () => openSettings("appearance"),
     },
     {
       id: "shortcuts",
+      shortcut: "showShortcuts",
       label: t("palette.shortcuts"),
       icon: Keyboard,
       run: () => openSettings("shortcuts"),
     },
     {
       id: "trash",
+      shortcut: "openTrash",
       label: t("palette.trash"),
       icon: Trash2,
       run: () => runSidebarCommand("trash"),
     },
+    // Found by their name once something is typed (D-148).
+    ...workspace.savedSearches.map(
+      (search): Command => ({
+        id: `saved:${search.id}`,
+        label: t("savedSearches.run", { name: search.name }),
+        icon: BookmarkCheck,
+        run: () => runSavedSearch(search, workspace.pages),
+      }),
+    ),
   ];
+  // A command given a key (D-149) runs from anywhere, also while the palette is closed.
+  const runByKey = (command: Command) => {
+    if (opened) {
+      setReturnFocus(false);
+      setOpened(false);
+    }
+    command.run();
+  };
+  useWindowShortcuts(
+    commands.flatMap(({ shortcut, ...command }) =>
+      shortcut && SHORTCUTS[shortcut].group === "commands"
+        ? hotkeys(shortcut, () => runByKey({ shortcut, ...command }))
+        : [],
+    ),
+  );
+  const commandKeys = (command: Command) =>
+    command.shortcut ? keyText(mainShortcut(command.shortcut)) : "";
   const words = fold(typed).split(/\s+/).filter(Boolean);
   const matching = typed
     ? commands
@@ -424,7 +532,9 @@ export function CommandPalette() {
         <div key={entry.key} {...shared}>
           <Icon size={16} aria-hidden />
           <span className={classes.optionTitle}>{entry.command.label}</span>
-          {entry.command.keys && <kbd className={classes.kbd}>{keyText(entry.command.keys)}</kbd>}
+          {commandKeys(entry.command) && (
+            <kbd className={classes.kbd}>{commandKeys(entry.command)}</kbd>
+          )}
         </div>
       );
     }
@@ -432,7 +542,9 @@ export function CommandPalette() {
       <div key={entry.key} {...shared}>
         <TextSearch size={16} aria-hidden />
         <span className={classes.optionTitle}>{t("palette.searchText", { query: typed })}</span>
-        <kbd className={classes.kbd}>{keyText(mainShortcut("search"))}</kbd>
+        {keyText(mainShortcut("search")) && (
+          <kbd className={classes.kbd}>{keyText(mainShortcut("search"))}</kbd>
+        )}
       </div>
     );
   };

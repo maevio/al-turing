@@ -13,6 +13,7 @@ import {
   codeLanguageKey,
   PLAIN_TEXT,
 } from "./codeLanguages";
+import { watchEditable } from "./pageLock";
 
 /** The picker's texts, which the library's dictionary lacks; editorDictionary adds them (slashMenu.ts). */
 export interface CodePickerTexts {
@@ -71,8 +72,11 @@ const render: Render = function (block, editor) {
     // The block is drawn anew with its new language; the caret goes back to the page.
     editor.focus();
   };
-  if (editor.isEditable) select.addEventListener("change", choose);
-  else select.disabled = true;
+  select.addEventListener("change", choose);
+  // Follows a page's protection being switched (ED-40) without the block being drawn anew.
+  const stopWatching = watchEditable(editor, (editable) => {
+    select.disabled = !editable;
+  });
   const picker = document.createElement("div");
   picker.contentEditable = "false";
   picker.append(select);
@@ -81,6 +85,7 @@ const render: Render = function (block, editor) {
     ...view,
     destroy: () => {
       select.removeEventListener("change", choose);
+      stopWatching();
       view.destroy?.();
     },
   };

@@ -23,10 +23,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("D-131 the things one makes stand in the sidebar and work there", async ({ page }) => {
-  expect((await entries(page)).slice(0, 6)).toEqual([
+  expect((await entries(page)).slice(0, 7)).toEqual([
     "Heutige Notiz",
     "Kalender",
     "Markierungen",
+    "Tags",
     "Neue Seite",
     "Neue Sammlung",
     "Neue Leinwand",

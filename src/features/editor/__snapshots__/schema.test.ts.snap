@@ -94,6 +94,35 @@ exports[`editor schema > stores all MVP block types losslessly through Yjs 1`] =
         "text": " code",
         "type": "text",
       },
+      {
+        "styles": {},
+        "text": " x",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "superscript": true,
+        },
+        "text": "2",
+        "type": "text",
+      },
+      {
+        "styles": {},
+        "text": " H",
+        "type": "text",
+      },
+      {
+        "styles": {
+          "subscript": true,
+        },
+        "text": "2",
+        "type": "text",
+      },
+      {
+        "styles": {},
+        "text": "O",
+        "type": "text",
+      },
     ],
     "props": {
       "backgroundColor": "default",

@@ -76,6 +76,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 16,
         sql: include_str!("../migrations/0016_record_cover.sql"),
     },
+    Migration {
+        version: 17,
+        sql: include_str!("../migrations/0017_record_links.sql"),
+    },
 ];
 
 /// Schema version this build understands.

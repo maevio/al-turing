@@ -76,7 +76,11 @@
   align-items: center;
 }
 
-.sortButton:hover {
+.sortButton:disabled {
+  cursor: default;
+}
+
+.sortButton:hover:not(:disabled) {
   background: var(--bw-hover);
 }
 
@@ -319,6 +323,35 @@
 .chipButton {
   border: 0;
   cursor: pointer;
+}
+
+/* Linked records in a cell (DB-15): chips that open them, then the button that links more. In a
+   table the row keeps its height, so the chips are cut off rather than the button. */
+.relation {
+  display: flex;
+  overflow: hidden;
+  gap: 4px;
+  min-height: 28px;
+  width: 100%;
+  align-items: center;
+}
+
+.relationLinks {
+  display: flex;
+  overflow: hidden;
+  flex: 0 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+
+.relation[data-wrap="true"],
+.relation[data-wrap="true"] .relationLinks {
+  flex-wrap: wrap;
+}
+
+.relationAdd {
+  flex: none;
+  color: var(--bw-text-muted);
 }
 
 .chip[data-deleted="true"] {

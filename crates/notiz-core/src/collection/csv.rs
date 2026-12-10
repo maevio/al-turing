@@ -14,7 +14,7 @@ use super::values::{
     self, PropertyInfo, Value, as_text, parse_date, parse_number, plausible_email, plausible_phone,
     plausible_url, shown,
 };
-use super::{FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE, ViewQuery, property_infos};
+use super::{FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE, LinkedRecord, ViewQuery, property_infos};
 use crate::error::CoreError;
 use crate::sort_key;
 use crate::update_log::{self, DocKind};
@@ -618,6 +618,16 @@ pub(crate) fn cell_text(value: &Value, property: Option<&PropertyInfo>) -> Strin
     }
 }
 
+/// The titles of linked records as they stand in a cell (D-145): like the options of a
+/// multi-select, separated by commas, with a comma inside a title marked.
+pub(crate) fn links_text(links: &[LinkedRecord]) -> String {
+    links
+        .iter()
+        .map(|link| link.title.replace(',', "\\,"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Column names of the three system fields, in the user's language.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -654,11 +664,14 @@ pub fn export(
             match field.as_str() {
                 FIELD_CREATED => iso_time(row.created_at),
                 FIELD_CHANGED => iso_time(row.updated_at),
-                _ => row
-                    .values
-                    .get(field)
-                    .map(|value| cell_text(value, properties.get(field)))
-                    .unwrap_or_default(),
+                _ => match row.links.get(field) {
+                    Some(links) => links_text(links),
+                    None => row
+                        .values
+                        .get(field)
+                        .map(|value| cell_text(value, properties.get(field)))
+                        .unwrap_or_default(),
+                },
             }
         }));
         write_row(&mut out, &cells);

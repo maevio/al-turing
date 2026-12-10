@@ -305,15 +305,26 @@ export const fontSize = {
   display: "40px",
 } as const;
 
-// The interface and running text in the system font: fast and familiar.
-export const fontFamily =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Ubuntu, Cantarell, "Noto Sans", sans-serif';
+// The interface and running text in the system font: fast and familiar. On Windows 11 the variable
+// Segoe UI, which has every weight between regular and bold (D-146); the older one has no medium.
+export const fontFamily = [
+  "-apple-system",
+  "BlinkMacSystemFont",
+  '"Segoe UI Variable Text"',
+  '"Segoe UI"',
+  "system-ui",
+  "Ubuntu",
+  "Cantarell",
+  '"Noto Sans"',
+  "sans-serif",
+].join(", ");
 
 /**
  * Titles and headings in Space Grotesk, a technical grotesque with typewriter roots, built into the
  * app (SIL OFL 1.1, D-105).
  */
-export const titleFontFamily = '"Space Grotesk Variable", "Segoe UI", system-ui, sans-serif';
+export const titleFontFamily =
+  '"Space Grotesk Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
 export const titleFontSettings = "normal";
 
 /** Emoji in the colors of the system's own emoji font (D-136); none is built in. */

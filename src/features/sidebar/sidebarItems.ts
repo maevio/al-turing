@@ -1,6 +1,7 @@
 // What stands in the sidebar between the start page and the page tree, and in which order (D-131): the
-// daily places, the things one makes, the tools and the two lists. A view preference of this device,
-// like the width of the sidebar – no user data – so it lives in the storage of this device.
+// daily places, the things one makes, the tools and the lists (with the saved searches since D-148).
+// A view preference of this device, like the width of the sidebar – no user data – so it lives in the
+// storage of this device.
 import { useSyncExternalStore } from "react";
 import type { MessageKey } from "../../i18n/messages";
 
@@ -12,6 +13,7 @@ export const SIDEBAR_ITEMS = [
   { id: "today", group: "daily" },
   { id: "calendar", group: "daily" },
   { id: "markers", group: "daily" },
+  { id: "tags", group: "daily" },
   { id: "newPage", group: "create" },
   { id: "newCollection", group: "create" },
   { id: "newCanvas", group: "create" },
@@ -20,6 +22,7 @@ export const SIDEBAR_ITEMS = [
   { id: "calculator", group: "tools" },
   { id: "upcoming", group: "lists" },
   { id: "favorites", group: "lists" },
+  { id: "savedSearches", group: "lists" },
 ] as const;
 
 export type SidebarItemId = (typeof SIDEBAR_ITEMS)[number]["id"];
@@ -30,6 +33,7 @@ export const ITEM_LABELS: Record<SidebarItemId, MessageKey> = {
   today: "daily.today",
   calendar: "sidebar.calendar",
   markers: "sidebar.markers",
+  tags: "sidebar.tags",
   newPage: "sidebar.newPage",
   newCollection: "sidebar.newCollection",
   newCanvas: "sidebar.newCanvas",
@@ -38,6 +42,7 @@ export const ITEM_LABELS: Record<SidebarItemId, MessageKey> = {
   calculator: "sidebar.calculator",
   upcoming: "sidebar.upcoming",
   favorites: "sidebar.favorites",
+  savedSearches: "sidebar.savedSearches",
 };
 
 export interface SidebarItems {

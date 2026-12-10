@@ -12,24 +12,27 @@ const normalize = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-/** Pages in the tree whose title contains the query; titles that start with it come first. */
+/**
+ * Pages the tree shows (not in the trash, nor in the archive) whose title contains the query;
+ * titles that start with it come first.
+ */
 export function matchingPages(
   pages: Iterable<PageRecord>,
-  visibleIds: ReadonlySet<string>,
+  treeIds: ReadonlySet<string>,
   query: string,
   limit = 20,
 ): PageRecord[] {
   const needle = normalize(query.trim());
   const rank = (page: PageRecord) => (normalize(page.title).startsWith(needle) ? 0 : 1);
   return [...pages]
-    .filter((page) => visibleIds.has(page.id) && normalize(page.title).includes(needle))
+    .filter((page) => treeIds.has(page.id) && normalize(page.title).includes(needle))
     .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1))
     .slice(0, limit);
 }
 
 export interface PageRefMenuContext {
   pages: Iterable<PageRecord>;
-  visibleIds: ReadonlySet<string>;
+  treeIds: ReadonlySet<string>;
   untitled: string;
   group: string;
   createLabel: (title: string) => string;
@@ -43,7 +46,7 @@ export function pageRefItems(
   /** Records with a matching title: they are not in the tree (DB-32). */
   records: { id: string; title: string }[] = [],
 ): DefaultReactSuggestionItem[] {
-  const found = matchingPages(context.pages, context.visibleIds, query).map((page) => ({
+  const found = matchingPages(context.pages, context.treeIds, query).map((page) => ({
     title: page.title || context.untitled,
     icon: <FileText size={18} />,
     group: context.group,

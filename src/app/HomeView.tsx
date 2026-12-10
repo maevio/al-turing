@@ -17,7 +17,7 @@ import { CALENDAR_VIEW } from "../features/workspace/views";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
 import { useI18n } from "../i18n/I18nProvider";
 import { useDateFormats } from "../ui/dateFormat";
-import { mainShortcut } from "../ui/shortcutCatalog";
+import { mainShortcut } from "../ui/shortcutBindings";
 import { type Shortcut, wantsNewTab } from "../ui/shortcuts";
 import { useShortcutText } from "../ui/useShortcutText";
 import { DateCard } from "./DateCard";

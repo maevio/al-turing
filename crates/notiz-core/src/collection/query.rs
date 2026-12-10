@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OptionalExtension, params_from_iter};
 
+use super::links::{self, Scopes, fill_links, fill_links_in};
 use super::values::{PropertyInfo, Value};
 use super::{RecordCover, RecordRow, property_infos, shown_value};
 use crate::error::CoreError;
@@ -315,12 +316,21 @@ fn system_condition(field: &str, condition: &Condition, out: &mut Sql) -> bool {
 
 /// Adds one filter to the `WHERE` part. Subqueries instead of joins: the index of the projection
 /// answers them by itself, and a record without a value simply is not in them.
-fn add_filter(filter: &Filter, properties: &HashMap<String, PropertyInfo>, out: &mut Sql) {
+fn add_filter(
+    filter: &Filter,
+    properties: &HashMap<String, PropertyInfo>,
+    scopes: &Scopes,
+    out: &mut Sql,
+) {
     if let Condition::Search { text, fields } = &filter.condition {
         add_search(text, fields, properties, out);
         return;
     }
     if system_condition(&filter.field, &filter.condition, out) {
+        return;
+    }
+    if let Some(scope) = scopes.get(&filter.field) {
+        add_link_filter(&filter.condition, scope.as_ref(), out);
         return;
     }
     if !properties.contains_key(&filter.field) {
@@ -460,11 +470,25 @@ fn add_search(
     }
 }
 
-/// `WHERE` with the records of the collection that the query's filters let through.
+/// The scopes of the relations a query's filters may ask about; none without filters.
+pub(super) fn filter_scopes(
+    conn: &Connection,
+    collection_id: &str,
+    query: &ViewQuery,
+) -> Result<Scopes, CoreError> {
+    if query.filters.is_empty() {
+        return Ok(Scopes::new());
+    }
+    links::scopes(conn, collection_id)
+}
+
+/// `WHERE` with the records of the collection that the query's filters let through; `scopes` are
+/// those of the collection's relations (from [`filter_scopes`] or [`links::scopes`]).
 pub(super) fn base_where(
     collection_id: &str,
     query: &ViewQuery,
     properties: &HashMap<String, PropertyInfo>,
+    scopes: &Scopes,
 ) -> Sql {
     let mut filters = Sql::default();
     filters
@@ -476,9 +500,40 @@ pub(super) fn base_where(
         " AND r.trashed_at IS NULL"
     });
     for filter in &query.filters {
-        add_filter(filter, properties, &mut filters);
+        add_filter(filter, properties, scopes, &mut filters);
     }
     filters
+}
+
+/// A filter on a relation (DB-15): whether a record has linked records, or one whose title
+/// contains a text. A relation that shows nothing counts as empty everywhere.
+fn add_link_filter(condition: &Condition, scope: Option<&links::Scope>, out: &mut Sql) {
+    let (negated, pattern) = match condition {
+        Condition::Empty => (true, None),
+        Condition::NotEmpty => (false, None),
+        Condition::Contains { text } => (false, Some(like_pattern(text))),
+        Condition::NotContains { text } => (true, Some(like_pattern(text))),
+        // Nothing else can be asked of links.
+        _ => return,
+    };
+    let Some(scope) = scope else {
+        if !negated {
+            out.push(" AND 0");
+        }
+        return;
+    };
+    out.push(if negated {
+        " AND r.id NOT IN ("
+    } else {
+        " AND r.id IN ("
+    })
+    .push(&links::linked_records_sql(scope, pattern.is_some()))
+    .bind(scope.property.clone())
+    .bind(scope.collection.clone());
+    if let Some(pattern) = pattern {
+        out.bind(pattern);
+    }
+    out.push(")");
 }
 
 /// The stored values of these records, by record.
@@ -514,6 +569,7 @@ fn rows_in_order(
     collection_id: &str,
     query: &ViewQuery,
     properties: &HashMap<String, PropertyInfo>,
+    scopes: &Scopes,
     offset: usize,
     limit: i64,
 ) -> Result<Vec<RecordRow>, CoreError> {
@@ -535,7 +591,7 @@ fn rows_in_order(
     let mut select = Sql::default();
     select.push(&format!("SELECT {RECORD_COLUMNS}, r.preview FROM record r"));
     select.append(joins);
-    select.append(base_where(collection_id, query, properties));
+    select.append(base_where(collection_id, query, properties, scopes));
     select.push(" ORDER BY ");
     select.append(order);
     select.push("r.created_at, r.id LIMIT ? OFFSET ?");
@@ -578,10 +634,12 @@ pub fn query_view(
     limit: usize,
 ) -> Result<ViewPage, CoreError> {
     let properties = property_infos(conn, collection_id)?;
+    // Once for the filters and the links of the rows.
+    let scopes = links::scopes(conn, collection_id)?;
 
     let mut count = Sql::default();
     count.push("SELECT count(*) FROM record r");
-    count.append(base_where(collection_id, query, &properties));
+    count.append(base_where(collection_id, query, &properties, &scopes));
     let total: i64 = conn.query_row(&count.text, params_from_iter(&count.params), |row| {
         row.get(0)
     })?;
@@ -591,10 +649,12 @@ pub fn query_view(
         collection_id,
         query,
         &properties,
+        &scopes,
         offset,
         limit.min(MAX_LIMIT) as i64,
     )?;
     fill_values(conn, &mut rows, &properties)?;
+    fill_links_in(conn, &mut rows, &scopes)?;
     Ok(ViewPage {
         total: usize::try_from(total).unwrap_or(0),
         rows,
@@ -609,7 +669,16 @@ pub fn record_position(
     record_id: &str,
 ) -> Result<Option<usize>, CoreError> {
     let properties = property_infos(conn, collection_id)?;
-    let rows = rows_in_order(conn, collection_id, query, &properties, 0, i64::MAX)?;
+    let scopes = filter_scopes(conn, collection_id, query)?;
+    let rows = rows_in_order(
+        conn,
+        collection_id,
+        query,
+        &properties,
+        &scopes,
+        0,
+        i64::MAX,
+    )?;
     Ok(rows.iter().position(|row| row.id == record_id))
 }
 
@@ -622,14 +691,25 @@ pub(super) fn for_each_row(
     mut each: impl FnMut(&RecordRow, &HashMap<String, PropertyInfo>) -> Result<(), CoreError>,
 ) -> Result<(), CoreError> {
     let properties = property_infos(conn, collection_id)?;
-    let mut rows = rows_in_order(conn, collection_id, query, &properties, 0, i64::MAX)?;
+    let scopes = links::scopes(conn, collection_id)?;
+    let mut rows = rows_in_order(
+        conn,
+        collection_id,
+        query,
+        &properties,
+        &scopes,
+        0,
+        i64::MAX,
+    )?;
     for piece in rows.chunks_mut(MAX_LIMIT) {
         fill_values(conn, piece, &properties)?;
+        fill_links_in(conn, piece, &scopes)?;
         for row in piece.iter() {
             each(row, &properties)?;
         }
         for row in piece.iter_mut() {
             row.values.clear();
+            row.links.clear();
         }
     }
     Ok(())
@@ -653,6 +733,7 @@ fn row_of(row: &rusqlite::Row) -> rusqlite::Result<RecordRow> {
         template: false,
         preview: None,
         cover: RecordCover::from_columns(row.get(7)?, row.get(8)?),
+        links: BTreeMap::new(),
     })
 }
 
@@ -704,6 +785,7 @@ pub fn record_info(conn: &Connection, id: &str) -> Result<Option<RecordRow>, Cor
             (property, value)
         })
         .collect();
+    fill_links(conn, std::slice::from_mut(&mut row))?;
     Ok(Some(row))
 }
 

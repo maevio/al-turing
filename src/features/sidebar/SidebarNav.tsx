@@ -1,15 +1,16 @@
 // The top of the sidebar (D-127, D-131): the search field that opens the command palette (it stays in
 // sight while the rest scrolls), the start page, and below it the entries one arranges oneself – the
 // daily places (today's note TPL-05, calendar M19-2, markers M14-7), the things one makes, the tools
-// (mail M26, password manager M23, internally "enigma", calculator M24) and the lists "Anstehend" and
-// favorites. An entry is dragged to another place or moved with Alt+arrow up/down; its context menu
-// moves or hides it, and the settings list all of them (sidebarItems.ts).
+// (mail M26, password manager M23, internally "enigma", calculator M24) and the lists "Anstehend",
+// favorites and saved searches (D-148). An entry is dragged to another place or moved with Alt+arrow
+// up/down; its context menu moves or hides it, and the settings list all of them (sidebarItems.ts).
 import { Menu } from "@mantine/core";
 import {
   ArrowDown,
   ArrowUp,
   Calculator,
   EyeOff,
+  Highlighter,
   House,
   KeyRound,
   Mail,
@@ -19,7 +20,7 @@ import {
   SlidersHorizontal,
   SquarePen,
   Table2,
-  Tags,
+  Tag,
 } from "lucide-react";
 import {
   type ButtonHTMLAttributes,
@@ -30,7 +31,7 @@ import {
 } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { showNotice } from "../../ui/notice";
-import { mainShortcut } from "../../ui/shortcutCatalog";
+import { mainShortcut } from "../../ui/shortcutBindings";
 import type { Shortcut } from "../../ui/shortcuts";
 import { useShortcutText } from "../../ui/useShortcutText";
 import { openCommandPalette } from "../search/CommandPalette";
@@ -43,9 +44,11 @@ import {
   HOME_VIEW,
   MAIL_VIEW,
   MARKERS_VIEW,
+  TAGS_VIEW,
 } from "../workspace/views";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { Favorites } from "./Favorites";
+import { SavedSearches } from "./SavedSearches";
 import classes from "./Sidebar.module.css";
 import { revealSidebarItemsSetting } from "./SidebarItemsSetting";
 import { SidebarSection } from "./SidebarSection";
@@ -69,15 +72,17 @@ type HandleProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
 export function SidebarSearch() {
   const { t } = useI18n();
-  const keyText = useShortcutText();
+  const keys = useShortcutText()(mainShortcut("palette"));
   return (
     <div className={classes.searchBar}>
       <button type="button" className={classes.search} onClick={openCommandPalette}>
         <Search size={15} aria-hidden />
         <span className={classes.navLabel}>{t("sidebar.search")}</span>
-        <kbd className={classes.kbd} aria-hidden>
-          {keyText(mainShortcut("palette"))}
-        </kbd>
+        {keys && (
+          <kbd className={classes.kbd} aria-hidden>
+            {keys}
+          </kbd>
+        )}
       </button>
     </div>
   );
@@ -219,7 +224,9 @@ export function SidebarNav({ onTodayNote, onCreate }: Props) {
           </span>,
         );
       case "markers":
-        return view(id, MARKERS_VIEW, <Tags size={16} aria-hidden />);
+        return view(id, MARKERS_VIEW, <Highlighter size={16} aria-hidden />);
+      case "tags":
+        return view(id, TAGS_VIEW, <Tag size={16} aria-hidden />);
       case "newPage":
         return row(id, <SquarePen size={16} aria-hidden />, () => onCreate("flow"), {
           keys: mainShortcut("newPage"),
@@ -245,6 +252,17 @@ export function SidebarNav({ onTodayNote, onCreate }: Props) {
             headingProps={handle(id)}
           >
             <Favorites />
+          </SidebarSection>
+        ) : null;
+      case "savedSearches":
+        return workspace.savedSearches.length > 0 ? (
+          <SidebarSection
+            id="savedSearches"
+            title={t("savedSearches.title")}
+            count={workspace.savedSearches.length}
+            headingProps={handle(id)}
+          >
+            <SavedSearches />
           </SidebarSection>
         ) : null;
     }

@@ -1,7 +1,8 @@
 // Search for web mode (fake backend): the same rules as the Rust core in simple form – words found
 // at the start of words in title or text, umlaut spellings equal, the last word as prefix, pages in
 // the trash (and below them) left out, title hits first; `-` leaves out whole words or phrases,
-// `titel:` looks in the title only (SR-06); filters by place, kind and time (SR-07).
+// `titel:` looks in the title only (SR-06); filters by place, kind, time (SR-07) and tagged pages,
+// which with nothing to search for are listed (D-144).
 import * as Y from "yjs";
 import type { RecordRow, SearchFilter, SearchHit } from "../core/ipc";
 import { CONTENT_FRAGMENT } from "../core/ydoc/pageFormat";
@@ -82,7 +83,9 @@ export function fakeAllowed(
     (filter.under == null &&
       filter.kind == null &&
       filter.changedSince == null &&
-      filter.createdSince == null)
+      filter.createdSince == null &&
+      filter.onlyPages == null &&
+      filter.exceptPages == null)
   ) {
     return null;
   }
@@ -104,19 +107,32 @@ export function fakeAllowed(
   const inTime = (created: number, changed: number) =>
     (filter.createdSince == null || created >= filter.createdSince) &&
     (filter.changedSince == null || changed >= filter.changedSince);
+  const only = filter.onlyPages ? new Set(filter.onlyPages) : null;
+  const except = new Set(filter.exceptPages ?? []);
+  const tagged = (...ids: string[]) =>
+    (only === null || ids.some((id) => only.has(id))) && !ids.some((id) => except.has(id));
   const allowed = new Set<string>();
   for (const [id, entry] of pages.entries()) {
     const kind = String(entry.get("kind") ?? "flow");
     const created = Number(entry.get("createdAt") ?? 0);
     const changed = Math.max(Number(entry.get("updatedAt") ?? 0), edited.get(id) ?? 0);
-    if (inside(id) && (filter.kind == null || filter.kind === kind) && inTime(created, changed)) {
+    if (
+      inside(id) &&
+      tagged(id) &&
+      (filter.kind == null || filter.kind === kind) &&
+      inTime(created, changed)
+    ) {
       allowed.add(id);
     }
   }
   if (filter.kind == null || filter.kind === "database") {
     for (const row of records) {
       const changed = Math.max(row.updatedAt, edited.get(row.id) ?? 0);
-      if ((inside(row.collectionId) || inside(row.id)) && inTime(row.createdAt, changed)) {
+      if (
+        (inside(row.collectionId) || inside(row.id)) &&
+        tagged(row.collectionId, row.id) &&
+        inTime(row.createdAt, changed)
+      ) {
         allowed.add(row.id);
       }
     }
@@ -139,16 +155,11 @@ export function fakeSearch(
   }));
   const wanted = pieces.filter((piece) => !piece.excluded);
   const words = wanted.flatMap((piece) => piece.words);
-  if (words.length === 0) return [];
+  if (words.length === 0 && !filter?.onlyPages) return [];
   const places = placesOf(documents, treeDocId, records);
   const allowed = fakeAllowed(documents, treeDocId, filter, records, edited);
-  const hits: (SearchHit & { inTitle: boolean })[] = [];
-  for (const id of places.ids) {
-    const place = places.of(id);
-    if (!place || (allowed && !allowed.has(id))) continue;
-    const record = place.record;
-    const title = place.title;
-    const texts = Object.values(record?.values ?? {}).flatMap((value) =>
+  const textOf = (id: string, place: FakePlace) => {
+    const texts = Object.values(place.record?.values ?? {}).flatMap((value) =>
       value.t === "text" ||
       value.t === "richText" ||
       value.t === "url" ||
@@ -161,19 +172,57 @@ export function fakeSearch(
       plainText(docOf(documents.get(id) ?? []).getXmlFragment(CONTENT_FRAGMENT)),
       ...texts,
     ].join("\n");
-    const tokens = fold(`${title} ${body}`).split(/[^\p{L}\p{N}]+/u);
-    const titleTokens = fold(title).split(/[^\p{L}\p{N}]+/u);
-    const found = wanted.every((piece) =>
-      piece.words.every((word) =>
-        (piece.titleOnly ? titleTokens : tokens).some((token) => token.startsWith(word)),
-      ),
-    );
-    const leftOut = pieces.some(
+    return {
+      body,
+      tokens: fold(`${place.title} ${body}`).split(/[^\p{L}\p{N}]+/u),
+      titleTokens: fold(place.title).split(/[^\p{L}\p{N}]+/u),
+    };
+  };
+  const leftOutBy = (tokens: string[], titleTokens: string[]) =>
+    pieces.some(
       (piece) =>
         piece.excluded &&
         piece.words.length > 0 &&
         inSequence(piece.titleOnly ? titleTokens : tokens, piece.words),
     );
+  if (words.length === 0) {
+    // Tags alone: the tagged pages of the tree, the last changed first (like search.rs).
+    const tree = docOf(documents.get(treeDocId) ?? []).getMap<Y.Map<unknown>>("pages");
+    const changed = (id: string) =>
+      Math.max(Number(tree.get(id)?.get("updatedAt") ?? 0), edited?.get(id) ?? 0);
+    const listed: SearchHit[] = [...tree.keys()]
+      .filter((id) => allowed?.has(id))
+      .sort((a, b) => changed(b) - changed(a) || (a < b ? -1 : 1))
+      .flatMap((id) => {
+        const place = places.of(id);
+        if (!place) return [];
+        const { body, tokens, titleTokens } = textOf(id, place);
+        if (leftOutBy(tokens, titleTokens)) return [];
+        return [
+          {
+            pageId: id,
+            title: place.title,
+            titleHighlights: [],
+            path: place.path,
+            excerpt: body.slice(0, 160).replace(/\n/g, " "),
+            excerptHighlights: [],
+          },
+        ];
+      });
+    return listed.slice(0, limit);
+  }
+  const hits: (SearchHit & { inTitle: boolean })[] = [];
+  for (const id of places.ids) {
+    const place = places.of(id);
+    if (!place || (allowed && !allowed.has(id))) continue;
+    const title = place.title;
+    const { body, tokens, titleTokens } = textOf(id, place);
+    const found = wanted.every((piece) =>
+      piece.words.every((word) =>
+        (piece.titleOnly ? titleTokens : tokens).some((token) => token.startsWith(word)),
+      ),
+    );
+    const leftOut = leftOutBy(tokens, titleTokens);
     if (!found || leftOut) continue;
     const titleHighlights = ranges(title, words);
     const first = wordRanges(body, words)[0]?.[0] ?? 0;

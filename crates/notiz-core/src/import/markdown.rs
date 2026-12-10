@@ -116,6 +116,26 @@ pub fn group_of(blocks: Vec<Node>) -> Vec<Node> {
     vec![element("blockGroup", BTreeMap::new(), blocks)]
 }
 
+/// Formatting that Markdown writes as HTML elements, as the export does (ED-19).
+const HTML_MARKS: [&str; 3] = ["underline", "superscript", "subscript"];
+
+/// The formatting a lone opening or closing tag such as `<sup>` or `</u>` turns on or off.
+fn html_mark(html: &str) -> Option<(&'static str, bool)> {
+    let tag = html.trim().to_ascii_lowercase();
+    let inner = tag.strip_prefix('<')?.strip_suffix('>')?;
+    let (name, on) = match inner.strip_prefix('/') {
+        Some(name) => (name, false),
+        None => (inner, true),
+    };
+    let mark = match name.trim() {
+        "u" | "ins" => "underline",
+        "sup" => "superscript",
+        "sub" => "subscript",
+        _ => return None,
+    };
+    Some((mark, on))
+}
+
 /// Text without its tags: `<aside>` and the like are how exports write what Markdown has no form for.
 /// A `<` not followed by what starts a tag is text, as in `a < b`.
 fn without_tags(html: &str) -> String {
@@ -153,6 +173,10 @@ impl Builder<'_> {
     /// The inline content read so far, handed over to the block it belongs to.
     fn take_inline(&mut self) -> Vec<Node> {
         self.display = 0;
+        // Formatting from HTML tags ends with its block, like an element HTML leaves open.
+        for mark in HTML_MARKS {
+            self.marks.remove(mark);
+        }
         std::mem::take(&mut self.inline)
     }
 
@@ -306,6 +330,10 @@ impl Builder<'_> {
     }
 
     fn html(&mut self, html: &str) {
+        if let Some((mark, on)) = html_mark(html) {
+            self.mark(mark, on);
+            return;
+        }
         let text = without_tags(html);
         if !self.html_noted {
             self.html_noted = true;
@@ -646,6 +674,57 @@ pub(crate) mod tests {
                 lines.push(format!("{}{kind}{of}: {text}", "  ".repeat(depth)));
             }
         }
+    }
+
+    fn runs_of(nodes: &[Node], out: &mut Vec<(String, Vec<String>)>) {
+        for node in nodes {
+            match node {
+                Node::Text { text } => out.extend(
+                    text.iter()
+                        .map(|run| (run.insert.clone(), run.attributes.keys().cloned().collect())),
+                ),
+                Node::Element { children, .. } => runs_of(children, out),
+            }
+        }
+    }
+
+    #[test]
+    fn formatting_tags_become_formatting_and_end_with_their_block() {
+        struct Noted(Vec<String>);
+        impl Links for Noted {
+            fn resolve(&mut self, _: &str) -> Target {
+                Target::Outside
+            }
+            fn finding(&mut self, code: &str, _: Option<String>) {
+                self.0.push(code.to_owned());
+            }
+        }
+        let mut noted = Noted(Vec::new());
+        let text =
+            "mc<sup>**2**</sup>, H<SUB>2</SUB>O und <u>unter</u>\n\nOffen <sup>hoch\n\nDanach";
+        let mut runs = Vec::new();
+        runs_of(&blocks(text, &mut noted), &mut runs);
+        let marked: Vec<(&str, Vec<&str>)> = runs
+            .iter()
+            .map(|(text, marks)| (text.as_str(), marks.iter().map(String::as_str).collect()))
+            .collect();
+        assert_eq!(
+            marked,
+            vec![
+                ("mc", vec![]),
+                ("2", vec!["bold", "superscript"]),
+                (", H", vec![]),
+                ("2", vec!["subscript"]),
+                ("O und ", vec![]),
+                ("unter", vec!["underline"]),
+                ("Offen ", vec![]),
+                ("hoch", vec!["superscript"]),
+                ("Danach", vec![]),
+            ]
+        );
+        assert!(noted.0.is_empty(), "{:?}", noted.0);
+        assert_eq!(html_mark(" </Sup> "), Some(("superscript", false)));
+        assert_eq!(html_mark("<span>"), None);
     }
 
     #[test]

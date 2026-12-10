@@ -3,6 +3,7 @@
 //! relative links and images as files in one attachments folder. Pages in the trash stay out.
 //! Same data, same bytes (sorted, fixed timestamps), like the lossless export. A collection is
 //! `Sammlung.csv` with its records as pages in the folder `Sammlung/`, their values above their text.
+//! A page's tags stand in YAML front matter above its title (D-144); a CSV file has no place for them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -23,6 +24,7 @@ use crate::collection::{self, FIELD_CHANGED, FIELD_CREATED, ViewQuery};
 use crate::crdt_text::{BLOCK_MARKERS, CONTENT_FRAGMENT};
 use crate::db;
 use crate::error::CoreError;
+use crate::tags;
 use crate::update_log;
 
 /// Longest file name taken from a title (room left for " (2)" and ".md").
@@ -42,20 +44,24 @@ pub struct MarkdownOptions {
     pub done_tag: String,
 }
 
-/// A collection in the export: its CSV, and its records in use.
-struct CollectionFiles {
+/// A collection in the export: its CSV, the names of its properties, and its records in use.
+pub(super) struct CollectionFiles {
     csv: String,
-    records: Vec<RecordFile>,
+    /// Names of the properties in the order of the schema (the columns of the HTML table).
+    pub(super) columns: Vec<String>,
+    pub(super) records: Vec<RecordFile>,
 }
 
-struct RecordFile {
-    id: String,
-    title: String,
+pub(super) struct RecordFile {
+    pub(super) id: String,
+    pub(super) title: String,
     content: Vec<Node>,
     /// The record's paragraph markers as JSON, like a page's (`blockMarkers`).
     markers: Option<Value>,
     /// "Name: value" of each filled property, in the order of the schema.
     values: Vec<(String, String)>,
+    /// The value of each property as text, one per column (empty where none is set).
+    pub(super) cells: Vec<String>,
 }
 
 fn collection_files(
@@ -95,23 +101,39 @@ fn collection_files(
             Some(map) => Some(maps::map_to_json(&txn, &map)?),
             None => None,
         };
-        let values = fields
-            .iter()
-            .filter_map(|field| {
-                let value = info.values.get(field)?;
-                let name = names.get(field)?.clone();
-                Some((name, csv::cell_text(value, properties.get(field))))
-            })
-            .collect();
+        let mut values = Vec::new();
+        let mut cells = Vec::new();
+        for field in fields.iter().filter(|field| names.contains_key(*field)) {
+            let text = match info.links.get(field) {
+                Some(links) => Some(csv::links_text(links)),
+                None => info
+                    .values
+                    .get(field)
+                    .map(|value| csv::cell_text(value, properties.get(field))),
+            };
+            if let (Some(name), Some(text)) = (names.get(field), &text) {
+                values.push((name.clone(), text.clone()));
+            }
+            cells.push(text.unwrap_or_default());
+        }
         records.push(RecordFile {
             id: record,
             title: info.title,
             content,
             markers,
             values,
+            cells,
         });
     }
-    Ok(CollectionFiles { csv: text, records })
+    let columns = fields
+        .iter()
+        .filter_map(|field| names.get(field).cloned())
+        .collect();
+    Ok(CollectionFiles {
+        csv: text,
+        columns,
+        records,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -171,15 +193,28 @@ pub fn file_name(title: &str, untitled: &str) -> String {
 
 /// `name`, or `name (2)`, `name (3)`, … if a sibling has it already (case-insensitive file systems).
 fn unique(name: &str, taken: &mut BTreeSet<String>) -> String {
+    unique_with(name, None, taken)
+}
+
+/// Like `unique`; with `file`, the name of the page's file (`name.file`) must be free as well and
+/// is taken with it. A ZIP cannot hold a file and a folder of the same name, and the file of a
+/// page "X" is `X.html`, the folder of a page "X.html" beside it as well.
+fn unique_with(name: &str, file: Option<&str>, taken: &mut BTreeSet<String>) -> String {
     let split = name.rfind('.').filter(|&at| at > 0);
     let (stem, extension) = split.map_or((name, ""), |at| name.split_at(at));
     let mut candidate = name.to_owned();
     let mut number = 2;
-    while !taken.insert(candidate.to_lowercase()) {
+    loop {
+        let folder = candidate.to_lowercase();
+        let file = file.map(|suffix| format!("{folder}.{}", suffix.to_lowercase()));
+        if !taken.contains(&folder) && file.as_ref().is_none_or(|file| !taken.contains(file)) {
+            taken.insert(folder);
+            taken.extend(file);
+            return candidate;
+        }
         candidate = format!("{stem} ({number}){extension}");
         number += 1;
     }
-    candidate
 }
 
 /// Parents with cycles from concurrent moves broken up like the app does: the page with the
@@ -212,22 +247,38 @@ fn effective_parents(pages: &BTreeMap<String, PageInfo>) -> BTreeMap<String, Opt
 }
 
 /// Where each exported page and attachment goes, and how they link to each other.
-struct Layout {
+pub(super) struct Layout {
     /// Page id → path components of its file.
-    files: BTreeMap<String, Vec<String>>,
+    pub(super) files: BTreeMap<String, Vec<String>>,
     /// Exported pages in tree order (depth first).
-    order: Vec<String>,
-    titles: BTreeMap<String, String>,
+    pub(super) order: Vec<String>,
+    /// Page id → the exported page it stands below (a record: its collection); `None` at the top.
+    pub(super) parents: BTreeMap<String, Option<String>>,
+    pub(super) titles: BTreeMap<String, String>,
     /// Attachment hash → path components of its file.
-    attachments: BTreeMap<String, Vec<String>>,
+    pub(super) attachments: BTreeMap<String, Vec<String>>,
 }
 
-struct PageLinks<'a> {
+pub(super) struct PageLinks<'a> {
     layout: &'a Layout,
     /// Folder of the page being written.
     folder: &'a [String],
     /// Tags of the page's marked blocks by block id.
     tags: Option<&'a BTreeMap<String, String>>,
+}
+
+impl<'a> PageLinks<'a> {
+    pub(super) fn new(
+        layout: &'a Layout,
+        folder: &'a [String],
+        tags: Option<&'a BTreeMap<String, String>>,
+    ) -> Self {
+        Self {
+            layout,
+            folder,
+            tags,
+        }
+    }
 }
 
 /// A marker's name as a tag: lower case, spaces and signs as "-" (docs/MARKERS.md §6).
@@ -313,7 +364,7 @@ fn block_tags(
     found
 }
 
-fn relative(from_folder: &[String], to: &[String]) -> String {
+pub(super) fn relative(from_folder: &[String], to: &[String]) -> String {
     let common = from_folder
         .iter()
         .zip(to)
@@ -391,6 +442,30 @@ fn with_values(page: String, values: Option<&Vec<(String, String)>>) -> String {
     }
 }
 
+/// The tags of a page as YAML front matter above it (D-144), the way many Markdown tools read them.
+/// Every name in double quotes: then no name is ever read as a number, a list or a comment.
+fn with_tags(page: String, tags: Option<&Vec<String>>) -> String {
+    let Some(tags) = tags.filter(|tags| !tags.is_empty()) else {
+        return page;
+    };
+    let mut text = String::from("---\ntags:\n");
+    for tag in tags {
+        text.push_str("  - \"");
+        for c in tag.chars() {
+            match c {
+                '\\' => text.push_str("\\\\"),
+                '"' => text.push_str("\\\""),
+                c if c.is_control() => text.push(' '),
+                c => text.push(c),
+            }
+        }
+        text.push_str("\"\n");
+    }
+    text.push_str("---\n\n");
+    text.push_str(&page);
+    text
+}
+
 fn block(element: &str, attributes: BTreeMap<String, Value>, children: Vec<Node>) -> Node {
     Node::Element {
         element: "blockContainer".into(),
@@ -453,14 +528,61 @@ fn group(children: Vec<Node>) -> Node {
     }
 }
 
-/// Writes the pages as Markdown files into a ZIP archive at `target` (atomically).
-pub fn write_markdown(
+/// How an export as files names its files.
+pub(super) struct Naming {
+    /// Extension of a page's file.
+    page: &'static str,
+    /// Extension of a collection's file.
+    collection: &'static str,
+    /// Names at the top of the archive that no page may take (lower case), besides the attachments.
+    reserved: &'static [&'static str],
+}
+
+pub(super) const MARKDOWN: Naming = Naming {
+    page: "md",
+    collection: "csv",
+    reserved: &[],
+};
+
+/// `index.html` is the overview; a page called "index" or "index.html" would collide with it (its
+/// file, or the folder of its sub-pages).
+pub(super) const HTML: Naming = Naming {
+    page: "html",
+    collection: "html",
+    reserved: &["index", "index.html"],
+};
+
+/// A folder being laid out: its path, the pages still to place in it, the names taken there and
+/// the page it belongs to.
+struct Level<'a> {
+    folder: Vec<String>,
+    pending: Vec<&'a String>,
+    taken: BTreeSet<String>,
+    parent: Option<String>,
+}
+
+/// What an export as files writes: where each page and attachment goes and what each page shows.
+pub(super) struct Plan {
+    pub(super) layout: Layout,
+    /// Content of each exported page and record (a canvas as blocks).
+    pub(super) contents: BTreeMap<String, Vec<Node>>,
+    pub(super) collections: BTreeMap<String, CollectionFiles>,
+    /// What a record shows above its text: "Name: value" of each filled property.
+    pub(super) record_values: BTreeMap<String, Vec<(String, String)>>,
+    /// Tags of each page (D-144).
+    pub(super) page_tags: BTreeMap<String, Vec<String>>,
+    /// Markers of each page's blocks as tags, by block id (M14-7).
+    pub(super) block_tags: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// Reads what the export needs and lays out its files: folders follow the page tree, trashed pages
+/// and templates stay out.
+pub(super) fn plan(
     database: &Path,
-    store: &AttachmentStore,
     workspace_doc_id: &str,
-    target: &Path,
     options: &MarkdownOptions,
-) -> Result<MarkdownReport, CoreError> {
+    naming: &Naming,
+) -> Result<Plan, CoreError> {
     let conn = db::open_reader(database)?;
     let tx = conn.unchecked_transaction()?;
     let Collected {
@@ -483,6 +605,7 @@ pub fn write_markdown(
     }
     tx.finish()?;
     let names = marker_names(&manifest.workspace_maps);
+    let page_tags = tags::names_by_page(&manifest.workspace_maps);
     let mut tags: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for page in &contents {
         let found = block_tags(page.maps.get(BLOCK_MARKERS), &names, &options.done_tag);
@@ -562,6 +685,7 @@ pub fn write_markdown(
     let mut layout = Layout {
         files: BTreeMap::new(),
         order: Vec::new(),
+        parents: BTreeMap::new(),
         titles: pages
             .iter()
             .map(|(id, page)| (id.clone(), page.title.clone()))
@@ -570,33 +694,42 @@ pub fn write_markdown(
         attachments: BTreeMap::new(),
     };
     let mut root_names = BTreeSet::from([options.attachments_folder.to_lowercase()]);
+    root_names.extend(naming.reserved.iter().map(|name| (*name).to_owned()));
     // Depth first, siblings in their order; trashed pages and everything below them stay out.
-    let mut stack: Vec<(Vec<String>, Vec<&String>, BTreeSet<String>)> = vec![(
-        Vec::new(),
-        tops.into_iter().rev().collect(),
-        std::mem::take(&mut root_names),
-    )];
-    while let Some((folder, mut pending, mut taken)) = stack.pop() {
-        let Some(id) = pending.pop() else { continue };
+    let mut stack = vec![Level {
+        folder: Vec::new(),
+        pending: tops.into_iter().rev().collect(),
+        taken: root_names,
+        parent: None,
+    }];
+    while let Some(mut level) = stack.pop() {
+        let Some(id) = level.pending.pop() else {
+            continue;
+        };
         let page = &pages[id];
         if page.trashed {
-            stack.push((folder, pending, taken));
+            stack.push(level);
             continue;
         }
-        let name = unique(&file_name(&page.title, &options.untitled), &mut taken);
         let files_of_collection = collection_of.get(id);
         let extension = if files_of_collection.is_some() {
-            "csv"
+            naming.collection
         } else {
-            "md"
+            naming.page
         };
-        let mut file = folder.clone();
+        let name = unique_with(
+            &file_name(&page.title, &options.untitled),
+            Some(extension),
+            &mut level.taken,
+        );
+        let mut file = level.folder.clone();
         file.push(format!("{name}.{extension}"));
         layout.files.insert(id.clone(), file);
         layout.order.push(id.clone());
-        let mut sub_folder = folder.clone();
+        layout.parents.insert(id.clone(), level.parent.clone());
+        let mut sub_folder = level.folder.clone();
         sub_folder.push(name);
-        stack.push((folder, pending, taken));
+        stack.push(level);
         let below: Vec<&String> = children
             .get(&Some(id.clone()))
             .map(|ids| ids.iter().rev().copied().collect())
@@ -604,16 +737,23 @@ pub fn write_markdown(
         // A collection's records stand in its folder, next to any pages below it.
         let mut taken_below = BTreeSet::new();
         for record in files_of_collection.map_or(&[][..], |files| files.records.as_slice()) {
-            let name = unique(
+            let name = unique_with(
                 &file_name(&record.title, &options.untitled),
+                Some(naming.page),
                 &mut taken_below,
             );
             let mut file = sub_folder.clone();
-            file.push(format!("{name}.md"));
+            file.push(format!("{name}.{}", naming.page));
             layout.files.insert(record.id.clone(), file);
             layout.order.push(record.id.clone());
+            layout.parents.insert(record.id.clone(), Some(id.clone()));
         }
-        stack.push((sub_folder, below, taken_below));
+        stack.push(Level {
+            folder: sub_folder,
+            pending: below,
+            taken: taken_below,
+            parent: Some(id.clone()),
+        });
     }
 
     // Images of the exported pages, named after their original file, in order of appearance.
@@ -640,20 +780,44 @@ pub fn write_markdown(
                 .insert(hash, vec![options.attachments_folder.clone(), name]);
         }
     }
+    Ok(Plan {
+        layout,
+        contents,
+        collections: collection_of,
+        record_values,
+        page_tags,
+        block_tags: tags,
+    })
+}
 
+/// What an export as files reports once its archive is written.
+pub(super) fn report(layout: &Layout, target: &Path) -> Result<MarkdownReport, CoreError> {
+    Ok(MarkdownReport {
+        pages: layout.order.len(),
+        attachments: layout.attachments.len(),
+        bytes: std::fs::metadata(target)?.len(),
+    })
+}
+
+/// Writes the pages as Markdown files into a ZIP archive at `target` (atomically).
+pub fn write_markdown(
+    database: &Path,
+    store: &AttachmentStore,
+    workspace_doc_id: &str,
+    target: &Path,
+    options: &MarkdownOptions,
+) -> Result<MarkdownReport, CoreError> {
+    let plan = plan(database, workspace_doc_id, options, &MARKDOWN)?;
+    let layout = &plan.layout;
     write_zip(target, |add| {
         for id in &layout.order {
             let file = &layout.files[id];
-            let links = PageLinks {
-                layout: &layout,
-                folder: &file[..file.len() - 1],
-                tags: tags.get(id),
-            };
-            if let Some(files) = collection_of.get(id) {
+            let links = PageLinks::new(layout, &file[..file.len() - 1], plan.block_tags.get(id));
+            if let Some(files) = plan.collections.get(id) {
                 add(&file.join("/"), true, files.csv.as_bytes())?;
                 continue;
             }
-            let content = contents.get(id).map_or(&[][..], Vec::as_slice);
+            let content = plan.contents.get(id).map_or(&[][..], Vec::as_slice);
             let title = layout.titles.get(id).map_or("", String::as_str);
             let shown = if title.trim().is_empty() {
                 options.untitled.as_str()
@@ -661,7 +825,8 @@ pub fn write_markdown(
                 title
             };
             let text = markdown::page(shown, content, &links);
-            let text = with_values(text, record_values.get(id));
+            let text = with_values(text, plan.record_values.get(id));
+            let text = with_tags(text, plan.page_tags.get(id));
             add(&file.join("/"), true, text.as_bytes())?;
         }
         for (hash, file) in &layout.attachments {
@@ -669,11 +834,7 @@ pub fn write_markdown(
         }
         Ok(())
     })?;
-    Ok(MarkdownReport {
-        pages: layout.order.len(),
-        attachments: layout.attachments.len(),
-        bytes: std::fs::metadata(target)?.len(),
-    })
+    report(layout, target)
 }
 
 #[cfg(test)]
@@ -701,6 +862,19 @@ mod tests {
         assert_eq!(unique("notiz", &mut taken), "notiz (2)");
         assert_eq!(unique("Foto.png", &mut taken), "Foto.png");
         assert_eq!(unique("foto.PNG", &mut taken), "foto (2).PNG");
+        // The file of "Plan" is "Plan.html", the folder of a page "Plan.html" as well.
+        let mut taken = BTreeSet::new();
+        assert_eq!(unique_with("Plan", Some("html"), &mut taken), "Plan");
+        assert_eq!(
+            unique_with("Plan.HTML", Some("html"), &mut taken),
+            "Plan (2).HTML"
+        );
+        let mut taken = BTreeSet::new();
+        assert_eq!(
+            unique_with("Plan.html", Some("html"), &mut taken),
+            "Plan.html"
+        );
+        assert_eq!(unique_with("plan", Some("html"), &mut taken), "plan (2)");
     }
 
     #[test]

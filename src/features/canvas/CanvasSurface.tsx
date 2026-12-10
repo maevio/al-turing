@@ -65,9 +65,11 @@ interface Props {
   doc: Y.Doc;
   pageId: string;
   active: boolean;
+  /** A protected page (ED-40): it can be looked at and moved around in, nothing on it changes. */
+  locked: boolean;
 }
 
-export function CanvasSurface({ doc, pageId, active }: Props) {
+export function CanvasSurface({ doc, pageId, active, locked }: Props) {
   const { t, language } = useI18n();
   const surface = useRef<HTMLDivElement>(null);
   const [placing, setPlacing] = useState(false);
@@ -120,6 +122,7 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
     surface,
     api,
     doc,
+    locked,
     placing,
     setPlacing,
     startPlacing: () => startPlacing(),
@@ -130,6 +133,13 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
         }),
       }),
   });
+
+  // The protection coming on ends what was about to add something (ED-40).
+  useEffect(() => {
+    if (!locked) return;
+    setPlacing(false);
+    setLassoing(false);
+  }, [locked]);
 
   // A hidden page has no size; back on screen Excalidraw measures where it is again.
   useEffect(() => {
@@ -218,6 +228,7 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
           api.current = handle;
         }}
         langCode={language === "de" ? "de-DE" : "en"}
+        viewModeEnabled={locked}
         theme={scheme}
         generateIdForFile={(file) => uploadFile(file)}
         validateEmbeddable={isContainerLink}
@@ -235,6 +246,7 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
             height={element.height}
             pageActive={active}
             active={
+              !locked &&
               state.activeEmbeddable?.state === "active" &&
               state.activeEmbeddable.element.id === element.id
             }
@@ -249,17 +261,19 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
         onScrollChange={(scrollX, scrollY, zoom) => noticeView(scrollX, scrollY, zoom.value)}
         renderTopRightUI={() => (
           <div className={classes.zoomActions}>
-            {background && <BackgroundMenu doc={doc} background={background} />}
-            <Tooltip label={t("canvas.addContainer")}>
-              <ActionIcon
-                variant={placing ? "filled" : "default"}
-                aria-label={t("canvas.addContainer")}
-                aria-pressed={placing}
-                onClick={() => (placing ? setPlacing(false) : startPlacing())}
-              >
-                <Type size={16} />
-              </ActionIcon>
-            </Tooltip>
+            {background && !locked && <BackgroundMenu doc={doc} background={background} />}
+            {!locked && (
+              <Tooltip label={t("canvas.addContainer")}>
+                <ActionIcon
+                  variant={placing ? "filled" : "default"}
+                  aria-label={t("canvas.addContainer")}
+                  aria-pressed={placing}
+                  onClick={() => (placing ? setPlacing(false) : startPlacing())}
+                >
+                  <Type size={16} />
+                </ActionIcon>
+              </Tooltip>
+            )}
             <Tooltip label={t("canvas.fitAll")}>
               <ActionIcon variant="default" aria-label={t("canvas.fitAll")} onClick={fitAll}>
                 <Maximize size={16} />
@@ -295,7 +309,7 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
           binding.current.sceneChanged(elements, gestureRunning(state));
         }}
       />
-      {lassoing && (
+      {lassoing && !locked && (
         <LassoOverlay
           onDone={(outline) => {
             setLassoing(false);
@@ -304,24 +318,26 @@ export function CanvasSurface({ doc, pageId, active }: Props) {
           onCancel={() => setLassoing(false)}
         />
       )}
-      <PenPalette
-        pens={pens}
-        penId={penId}
-        penInUse={tool === "freedraw" && !lassoing}
-        erasing={tool === "eraser" && !lassoing}
-        lassoing={lassoing}
-        onPen={choosePen}
-        onPenChange={changePen}
-        onEraser={() => {
-          setLassoing(false);
-          setPlacing(false);
-          api.current?.setActiveTool({ type: "eraser" });
-        }}
-        onLasso={() => {
-          setPlacing(false);
-          setLassoing(!lassoing);
-        }}
-      />
+      {!locked && (
+        <PenPalette
+          pens={pens}
+          penId={penId}
+          penInUse={tool === "freedraw" && !lassoing}
+          erasing={tool === "eraser" && !lassoing}
+          lassoing={lassoing}
+          onPen={choosePen}
+          onPenChange={changePen}
+          onEraser={() => {
+            setLassoing(false);
+            setPlacing(false);
+            api.current?.setActiveTool({ type: "eraser" });
+          }}
+          onLasso={() => {
+            setPlacing(false);
+            setLassoing(!lassoing);
+          }}
+        />
+      )}
       <OpenLinkDialog url={linkToOpen} onClose={() => setLinkToOpen(null)} />
     </div>
   );

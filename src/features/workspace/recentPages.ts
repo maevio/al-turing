@@ -50,7 +50,8 @@ export function useRecentPages(limit: number): RecentPages {
     ids
       .flatMap((id) => {
         const page = workspace.pages.get(id);
-        return page && workspace.visibleIds.has(id) ? [page] : [];
+        // Pages in the trash or the archive stay out (NAV-27).
+        return page && workspace.treeIds.has(id) ? [page] : [];
       })
       .slice(0, limit);
   const editedAt = useMemo(() => new Map(edits.map((row) => [row.pageId, row.editedAt])), [edits]);

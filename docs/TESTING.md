@@ -130,6 +130,13 @@ These tests must **always be green**; a red data-safety test blocks every merge 
 | DS-T63 | Duplicating a collection (`tests/collection_copy.rs`, units `duplicate.test.ts`, `copyCollection.test.ts`, end-to-end `duplicate.spec.ts` “NAV-14 a collection …”): records with values and icon, one in the trash, a template; copying into a collection in use, into itself, into a page, from a page, into an unknown ID; a record with an unreadable change | Records and template in the order of the originals, with values and icon, the trashed one not; the core reports which copies need their blocks copied; unchanged after rebuilding the projections; everything forbidden refused without creating a document; for the unreadable record nothing created, not even in the projection; the original unchanged |
 | DS-T64 | Profiles (`profile.rs`, `profiles.test.ts`, end-to-end `profiles.spec.ts`) | A device without profiles gets one with its existing workspaces, the data stays untouched; after switching back and forth every profile has its workspaces and the one last open; an unknown profile changes nothing; only an inactive profile can be removed, its workspaces appear with the active one, nothing is deleted; unsafe images and colours are refused; the paths of all profiles follow a new app folder |
 | DS-T65 | Status property (`tests/record_status.rs`, unit test in `collection/values.rs`, `status.test.ts`, end-to-end `collection-status.spec.ts`) | Status values stay after closing and opening; sorting by phase, empty values last; filters by options and phases, a phase without options matches nothing; select → status → checkbox → status changes no stored value; CSV writes the option's name and reads it back |
+| DS-T66 | Page tags (`tests/export.rs`, units `tags.test.ts`, `duplicate.test.ts`, end-to-end `tags.spec.ts`) | Definitions (a deleted one too) and assignments survive export and import byte-identically; names are unique regardless of case; two devices tagging the same page differently keep both tags, the same new name on two devices becomes one tag; renaming applies on every page; deleting only leaves a note and restoring brings the assignments back; duplicates carry the tags, deleting a page for good removes its assignments |
+| DS-T67 | Tags in Markdown and the search (`tests/import_markdown.rs`, `tests/search.rs`, units `tags.rs`, `import/front_matter.rs`, `frontMatter.test.ts`, `tagQuery.test.ts`, end-to-end `tags.spec.ts`, `document-import.spec.ts`) | The Markdown export writes the live tags as front matter and its import gives them back; an import uses a tag of the same name in any case and makes the others grey, in the import's one transaction; other fields and the front matter of a table row stay as text, a paragraph between two rules is no front matter; `tag:`, `-tag:` and the tag filter narrow the search (a record by its collection), tags alone list their pages without the trash |
+| DS-T68 | Read-only pages (units `tree.test.ts`, `pageLock.test.ts`, `duplicate.test.ts`, end-to-end `read-only.spec.ts`) | Protecting and lifting change no `updatedAt`; while protected, typing, block changes through the editor's API and renaming change nothing, restoring a version and ticking in the marker overview are not offered, and changes from another copy of the document still show; after lifting or opening temporarily the blocks change again, and leaving the page protects it again; a duplicate starts unprotected; a protected canvas shows no pens and no text containers |
+| DS-T69 | Archive (units `tree.test.ts`, `searchFilter.test.ts`, `tests/export.rs`, end-to-end `archive.spec.ts`) | Archiving and bringing back delete nothing and change no `updatedAt`; subpages go and come back with the page, a subpage archived before stays archived; positions count only the shown siblings; a page restored from the trash goes back into the archive it came from; the archive's mark survives export and import; tree, favourites, quick open, link menu and search leave archived pages out until the archive is included, and links still open them |
+| DS-T70 | Superscript and subscript (units `scriptStyles.test.ts`, `schema.test.ts`, `cleanHtml.test.ts`, `export/markdown.rs`, `import/markdown.rs`, `tests/markdown.rs`, `tests/import_markdown.rs`, end-to-end `editor-text.spec.ts`) | Both styles survive the stored form; pasted and imported `<sup>`, `<sub>` and `vertical-align` keep them; the toolbar never sets both; the Markdown export writes `<sup>` and `<sub>` and its import reads them and `<u>` back as formatting without the HTML notice, a tag left open ending with its block |
+| DS-T71 | Relations between records (`tests/record_relations.rs`, `db.rs`, `tests/fixtures_migration.rs`) | Links live only in the owning record's document and survive a restart in the order they were linked; the value before comes back for undo; only records of the target collection are linked, a relation takes only links and other properties none; records in the trash, and a collection in the trash, are left out and come back; a record deleted for good shows nowhere while its link stays in the document; a deleted relation property shows nothing until it is restored; links of two devices made at the same time are both kept; the projection `record_link` is rebuilt from the documents; filters ask whether and whom a record links and leave out what is hidden; writing from the interface keeps links to records it cannot show (in the trash, in a collection in the trash), and the value before names them for undo; writing the reverse property of a two-way relation changes the links in the owning records' documents (also within one collection), keeps owning records the interface cannot show, takes only records of the owning collection, shows and takes nothing while the owning property is deleted, and undo links the owning records again; new links come after those just made, on both sides; the reverse side is not written on a template; a copied record (also as a template) links the same records in the same order; a duplicated collection points links between its records to the copies, drops links to records left in the trash, keeps links into other collections and stays out of their reverse side; CSV and Markdown exports write the titles of linked records; an archive brings links and two-way relations back |
+| DS-T72 | Saved searches (`tests/export.rs`, units `savedSearches.test.ts`, `searchFilter.test.ts`, end-to-end `global-search.spec.ts`) | Name, input and filters (a deleted search too) survive export and import byte-identically; names are unique regardless of case, and saving under a name in use replaces that search; renaming and deleting (a flag) merge between two devices; broken or unknown entries count as no filter; a place that is gone, in the trash or below a page there counts as everywhere |
 
 ## 3. Performance limits
 
@@ -618,3 +625,74 @@ steps stay the same.
     narrow window; “Recently used” → “Edited” shows times, the next day “Yesterday”. Settings → Workspace: logo
     preselected, tile colour greyed out; choose a letter → letter, restart → it stays. Sidebar transparency on macOS with
     the new colours. Windows and Linux.
+92. Read-only pages (D-144): a page with text, a checklist, a code block and an image → sidebar menu “Make read-only”
+    → typing, pasting text, dragging a file from the file manager onto the page, ⌘Z (Windows and Linux: Ctrl+Z), the
+    block handle and the code block's language change nothing; the title cannot be renamed, F2 in the tree does
+    nothing. Badge “Read-only” → “Editable for now” → type, ⌘Z undoes it; open another page and come back → protected
+    again. Restart → still protected. A canvas: no pens, no text containers, a dropped picture is not added. Command
+    palette “Remove read-only” → editable for good. Windows and Linux.
+93. Print and PDF (D-144): a page with headings, a checklist, a code block, a formula, a picture and a link to
+    another page, the app in dark mode → ⌘P (Windows and Linux: Ctrl+P) → the system's print dialog shows only the
+    title and the content, dark on white, with the picture and the formula; “Save as PDF” → the PDF looks the same, a
+    long page runs over several pages. A page that is not open: sidebar menu “Print …”. A very large page (data set
+    *large*) prints all of its blocks. Cancel the dialog → the app works on as before. Windows and Linux.
+94. Archive (D-144): a page with subpages, pinned, with a tag and an open task → sidebar menu “Archive” → it leaves the
+    tree, the favourites and the tags overview, “Archive (1)” appears at the foot of the sidebar, ⌘O and `[[` no longer
+    offer it, the search finds its text only with “Include the archive”, the marker overview no longer shows its task.
+    A link to it opens it with the band “This page is archived”; “Unarchive” → back at its old place with its
+    subpages, pinned again. Restart in between → still archived. Archive a collection → its records leave the search
+    as well. Windows and Linux.
+95. Superscript and subscript (D-144): select text → formatting toolbar → “Superscript” raises it, “Subscript” lowers it
+    instead, a second click takes it away; the line keeps its height. Paste a formula with H₂O from a word processor →
+    the 2 stays lowered. Export the page as Markdown and import it again → both styles and underline come back. Print
+    the page → both show. Windows and Linux.
+96. Relations (D-145): collection “Persons” with three records, collection “Projects” → new property “People” of type
+    “Relation” to “Persons” → the type cannot be changed, the settings name “Persons”. In a project link two persons
+    with the button in the cell, search for the third and link it → chips in that order; a chip opens the person.
+    Gallery of the projects → the chips show on the card. Filter “People contains” with part of a name → only that
+    project. Move a linked person to the trash → its chip disappears; unlink another person in the same cell; restore
+    the person from the trash → its chip is back. Restart in between → links unchanged. Windows and Linux.
+97. Two-way relations (D-145): in “Projects” → settings of “People” → “Show there too” → the name offered is
+    “Projects” → add → “Persons” has a property “Projects” listing the projects that link each person. Link a project
+    to a person there → the project's “People” shows the person; unlink it → gone on both sides; undo → back. A new
+    relation “Lead” within “Persons” with the box “Also show in …” and the name “Team” → linking Ben as Anna's lead
+    shows Anna in Ben's “Team”. Delete “People” in “Projects” → the column in “Persons” stays empty; restore → filled
+    again. Restart in between → links unchanged. Windows and Linux.
+98. Copies with relations (D-145): in “Projects” a relation “Before” within the collection; link a project before
+    another → duplicate “Projects” → in the copy the chip names the copy (rename it there → the chip follows, the
+    original keeps its name); “People” in the copy shows the same persons, and “Persons” lists only the original
+    projects. Export the view as CSV → the column names the persons, separated by commas; Markdown export → each
+    project page lists them. Archive export and import into an empty workspace → links on both sides. Windows and
+    Linux.
+99. Windows (D-146), in the installed app: start → no white flash, the window is centred and fits on the screen also
+    with 150 % scaling; scroll a long page → thin scroll bar over the text that hides again, light and dark; medium
+    text (buttons, labels) a little bolder than regular on Windows 11. F5, Ctrl+R, Ctrl+Shift+R → nothing reloads;
+    Ctrl+F on the start page, Ctrl+P without an open page, Ctrl+S, Ctrl+J → no find bar, no print dialog, no save
+    dialog, no downloads; right click on an empty area or a button → no menu with Back/Refresh; right click in a text
+    field, in page text and on selected text → cut, copy, paste and spelling. Mouse side buttons → back and forward.
+    Print a page as PDF → the file is named after the page. Minimize the window, start the app again → the window
+    comes back. German keyboard: AltGr+Q types “@”, AltGr+E “€”, AltGr+8 “[” in pages and fields.
+100. HTML export (D-147): Settings → Export and import → “Export everything as HTML” → unpack the ZIP and open
+     `index.html` in a browser, with the network switched off → the page tree as in the sidebar; a page shows the path
+     to the overview at the top and its sub-pages at the end; lists, toggles (open and close), callouts, tables, code,
+     images and file links look like in the app, light and dark following the system; page links and the file link work;
+     a collection is a table whose titles open the records. In a page's menu “Export as HTML” → only that page with its
+     sub-pages. A link with `javascript:` written in a page is plain text in the export. Windows and Linux.
+101. Saved searches (D-148): search `kuehlschrank -keller` with filters (kind, place, period, tag, archive) → the
+     bookmark button at the end of the field → the name is suggested from the input; Escape closes only the form; save →
+     the button says “Saved as …”, the list “Saved searches” appears in the sidebar. Click it → the search opens with
+     the input and every filter; the empty dialog lists it (arrow keys, Enter); Cmd/Ctrl+K and its name runs it. Save
+     under the same name in other case → “Replace”. Rename (a taken name gives a message) and delete (after a
+     confirmation) from the context menu, also with the context-menu key. Move the chosen place to the trash → the
+     search runs everywhere. Settings → Sidebar → the entry can be moved and hidden. Export everything and import into
+     an empty workspace → the searches are there. Windows and Linux.
+102. Custom keyboard shortcuts (D-149): Settings → Keyboard shortcuts → the pencil beside “New page” → the field records
+     the next key: Cmd/Ctrl+B is refused and names “Bold”, a plain letter and Cmd/Ctrl+C are refused, Ctrl+Alt with a
+     letter on Windows and Linux is refused as AltGr; Cmd/Ctrl+Shift+F names the search, “Apply” → a notice says that
+     the search gave up its key; the row says “changed”, the start page, the sidebar and the tooltips show the new key,
+     the old one does nothing, the new one makes a page also while typing in the editor. While the dialog records,
+     Cmd/Ctrl+W and Cmd/Ctrl+N do nothing; Escape closes the dialog and leaves the settings open. Give “Open the trash”
+     a key → it opens the trash from anywhere, also with the command palette open. “Export …” → save dialog with
+     `alturing-shortcuts.json`; “Reset all …” → confirmation → defaults; “Import …” the file → a notice with the keys
+     taken and left out. Quit and restart → the keys stay. macOS with a German keyboard: Cmd+“+” enlarges the interface
+     and does not go forward. Windows and Linux.

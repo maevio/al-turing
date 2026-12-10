@@ -15,6 +15,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/blocknoteStyles.css";
 import {
   FilePanelController,
+  FormattingToolbarController,
   getDefaultReactSlashMenuItems,
   LinkToolbarController,
   SideMenu,
@@ -24,7 +25,7 @@ import {
 } from "@blocknote/react";
 import { Button, Text, useComputedColorScheme } from "@mantine/core";
 import { CalendarDays, FileUp, Link2, Radical, Sigma, SquarePlus } from "lucide-react";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ySyncPluginKey, yUndoPluginKey } from "y-prosemirror";
 import type * as Y from "yjs";
 import { findRecords } from "../../core/ipc";
@@ -65,6 +66,8 @@ import { MarkerExtension, type MarkerSource, REDRAW_MARKERS } from "./markerPlug
 import { syncSelectionFromDom } from "./markerTarget";
 import { NestOnDropExtension } from "./nestOnDrop";
 import { OpenLinkDialog } from "./OpenLinkDialog";
+import { OwnFormattingToolbar } from "./OwnFormattingToolbar";
+import { PageLockExtension, setPageLock } from "./pageLock";
 import { PAGE_REF_TRIGGER, pageRefItems } from "./pageRefMenu";
 import { handlePaste } from "./paste";
 import { SafeLinkToolbar } from "./SafeLinkToolbar";
@@ -97,6 +100,7 @@ export function BlockEditor({
   pageId,
   active,
   embedded,
+  locked = false,
   startAt,
   openFind,
 }: {
@@ -109,6 +113,8 @@ export function BlockEditor({
    * a whole page: its find bar, remembered position and the block handle.
    */
   embedded?: { fragment: Y.XmlFragment };
+  /** A protected page (ED-40): the blocks can be read, searched and copied, not changed. */
+  locked?: boolean;
   /** Where a click in the read view asked to start typing (D-88), instead of the remembered place. */
   startAt?: StartAt;
   /** Opens the find bar at once: Cmd/Ctrl+F was pressed in the read view. */
@@ -125,12 +131,16 @@ export function BlockEditor({
   const defsRef = useRef(workspace.markerDefs);
   defsRef.current = workspace.markerDefs;
   const editorRef = useRef<typeof schema.BlockNoteEditor | null>(null);
+  // Read by handlers that outlive a render (the marker decorations, the keys).
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
   const markerSource: MarkerSource = {
     doc,
     defs: () => defsRef.current,
     label: (def, done) =>
       def.checkable ? t(done ? "markers.done" : "markers.open", { name: def.name }) : def.name,
     onToggleDone: (blockId, markerId) => {
+      if (lockedRef.current) return;
       const current = blockMarkers(doc)
         .get(blockId)
         ?.find((one) => one.markerId === markerId);
@@ -164,6 +174,8 @@ export function BlockEditor({
           fragment: embedded?.fragment ?? doc.getXmlFragment(CONTENT_FRAGMENT),
           user: { name: t("editor.localUser"), color: palette.light.accent },
         }),
+        // Before the undo steps: a change held back must not end the step being typed.
+        PageLockExtension(),
         UndoStepsExtension(),
         EditorKeysExtension(),
         NestOnDropExtension(),
@@ -181,8 +193,11 @@ export function BlockEditor({
     if (active) markStartup("page-ready");
   }, [active]);
   editorRef.current = editor;
+  // Before the first paint, so a protected page never shows as editable (ED-40).
+  useLayoutEffect(() => setPageLock(editor, locked), [editor, locked]);
   const sectionRef = useRef<HTMLElement>(null);
-  useHistoryKeys(editor, sectionRef, active);
+  // Undo would change a protected page past the editor's read-only mode: it acts on the document.
+  useHistoryKeys(editor, sectionRef, active && !locked);
   const [markerRequest, setMarkerRequest] = useState<MarkerRequest | null>(null);
   const [managingMarkers, setManagingMarkers] = useState(false);
   // Marker changes are steps of the page's undo (D-99).
@@ -214,17 +229,18 @@ export function BlockEditor({
   const [splitError, setSplitError] = useState<string | null>(null);
   const templateContent = useContext(TemplateContentContext);
   const actions = {
-    insertTemplate: templateContent
-      ? async (blockId: string, templateId: string) => {
-          const content = await templateContent(templateId);
-          if (!content) return "missing" as const;
-          try {
-            return insertTemplateCopy(editor, blockId, content, embedded ? null : doc);
-          } finally {
-            content.destroy();
+    insertTemplate:
+      templateContent && !locked
+        ? async (blockId: string, templateId: string) => {
+            const content = await templateContent(templateId);
+            if (!content) return "missing" as const;
+            try {
+              return insertTemplateCopy(editor, blockId, content, embedded ? null : doc);
+            } finally {
+              content.destroy();
+            }
           }
-        }
-      : null,
+        : null,
     openLink,
     copyBlockLink: embedded
       ? null
@@ -236,14 +252,21 @@ export function BlockEditor({
       setMarkerRequest({ blockIds: [block.id], x: box?.left ?? 0, y: box?.bottom ?? 0 });
     },
     splitPageAt: (block: Parameters<typeof splitPageAt>[1]) => {
+      if (locked) return;
       setSplitError(null);
       const title = workspace.pages.get(pageId)?.title || t("editor.titlePlaceholder");
-      const position = findPosition(workspace.roots, pageId);
+      // A page outside the tree (an archived one, NAV-27) has no place there to follow: the new
+      // page goes to the end below its parent if the tree shows that, else to the end at the top.
+      const parentId = workspace.pages.get(pageId)?.parentId ?? null;
+      const position = findPosition(workspace.roots, pageId) ?? {
+        parentId: parentId !== null && workspace.treeIds.has(parentId) ? parentId : null,
+        index: Number.MAX_SAFE_INTEGER - 1,
+      };
       const createPage = () =>
-        workspace.createPage(position?.parentId ?? null, {
+        workspace.createPage(position.parentId, {
           title: t("editor.splitPageTitle", { title }),
           open: false,
-          index: (position?.index ?? 0) + 1,
+          index: position.index + 1,
         });
       splitPageAt(editor, block, createPage, doc).catch((error: unknown) =>
         setSplitError(
@@ -295,7 +318,7 @@ export function BlockEditor({
     editor.insertInlineContent([{ type: "pageRef", props: { pageId: targetId } }, " "]);
   const pageRefContext = {
     pages: Array.from(workspace.pages.values()),
-    visibleIds: workspace.visibleIds,
+    treeIds: workspace.treeIds,
     untitled: t("editor.titlePlaceholder"),
     group: t("pageRef.group"),
     createLabel: (title: string) =>
@@ -412,8 +435,12 @@ export function BlockEditor({
     onItemClick: () => setImportAt(editor.getTextCursorPosition().block.id),
   };
   const placeRead = (result: DocumentResult) =>
-    placeImport(editor, result.parts, importAt ?? undefined, (title, fill) =>
-      workspace.createPage(pageId, { title, open: false, fill }),
+    placeImport(
+      editor,
+      result.parts,
+      importAt ?? undefined,
+      (title, fill, tags) => workspace.createPage(pageId, { title, open: false, fill, tags }),
+      (tags) => t("documentImport.tags", { tags }),
     );
   const ownSlashItems = [
     calloutSlashItem,
@@ -433,6 +460,8 @@ export function BlockEditor({
         const mod = event.metaKey || event.ctrlKey;
         if (embedded || !mod || event.shiftKey || event.altKey || event.key.toLowerCase() !== "j")
           return;
+        // Markers change the page: not while it is protected.
+        if (lockedRef.current) return;
         // Only from the text: in the find bar of the page the key is not about paragraphs.
         if (!(event.target instanceof Element) || !event.target.closest(".bn-editor")) return;
         event.preventDefault();
@@ -459,6 +488,7 @@ export function BlockEditor({
           slashMenu={false}
           filePanel={false}
           linkToolbar={false}
+          formattingToolbar={false}
         >
           <FilePanelController filePanel={UploadPanel} />
           <SuggestionMenuController
@@ -479,15 +509,20 @@ export function BlockEditor({
               pageRefItems(
                 query,
                 pageRefContext,
-                await findRecords(query.trim(), RECORDS_IN_LINK_MENU).catch(() => []),
+                // Records of collections in the archive stay out, like the pages there (NAV-27).
+                await findRecords(query.trim(), RECORDS_IN_LINK_MENU).then(
+                  (rows) => rows.filter((row) => workspace.treeIds.has(row.collectionId)),
+                  () => [],
+                ),
               )
             }
           />
           {!embedded && <SideMenuController sideMenu={OwnSideMenu} />}
           <LinkToolbarController linkToolbar={SafeLinkToolbar} />
+          <FormattingToolbarController formattingToolbar={OwnFormattingToolbar} />
         </BlockNoteView>
       </EditorActionsContext.Provider>
-      {!embedded && isEmpty && (
+      {!embedded && isEmpty && !locked && (
         <div className={classes.emptyActions}>
           <Button
             variant="subtle"

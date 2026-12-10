@@ -1,8 +1,8 @@
 // Every keyboard shortcut of the app in one list (SET-08, D-134). The overview in the settings shows
 // it, and the keys the app registers for the whole window are taken from it, so the overview cannot
 // promise a key that does nothing. Keys of the editor library and of single views are listed as they
-// work; tests hold them against their handlers.
-import type { HotkeyItem, HotkeyItemOptions } from "@mantine/hooks";
+// work; tests hold them against their handlers. The window's own keys and the commands can be changed
+// (D-149); what is changed lives in shortcutBindings.ts, which every place reads its keys from.
 import { isMac, type Shortcut } from "./shortcuts";
 
 export const SHORTCUT_GROUPS = [
@@ -13,15 +13,18 @@ export const SHORTCUT_GROUPS = [
   "sidebar",
   "views",
   "canvas",
+  "commands",
 ] as const;
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
 interface Entry {
   group: ShortcutGroup;
-  /** Any of these keys works. */
+  /** Any of these keys works; none for a command without a key of its own. */
   keys: readonly Shortcut[];
   /** The keys on macOS, where they differ from the other systems. */
   mac?: readonly Shortcut[];
+  /** The window registers it itself, so its keys can be changed (D-149). */
+  changeable?: true;
 }
 
 const mod = (key: string, more: Omit<Shortcut, "key" | "mod"> = {}): Shortcut => ({
@@ -40,16 +43,19 @@ const textType = (key: string): Entry => ({
   keys: [{ alt: true, shift: true, key }],
   mac: [mod(key, alt)],
 });
+// A command of the palette without a key of its own; one can be given to it (D-149).
+const command: Entry = { group: "commands", keys: [], changeable: true };
 
 /** In the order the overview shows them; the label of each is `shortcuts.<id>`. */
 export const SHORTCUTS = {
-  palette: { group: "general", keys: [mod("K"), mod("O")] },
-  search: { group: "general", keys: [mod("F", shift)] },
-  newPage: { group: "general", keys: [mod("N")] },
-  today: { group: "general", keys: [mod("J", shift)] },
-  settings: { group: "general", keys: [mod(",")] },
-  sidebar: { group: "general", keys: [mod("M", shift)] },
-  theme: { group: "general", keys: [mod("L", shift)] },
+  palette: { group: "general", keys: [mod("K"), mod("O")], changeable: true },
+  search: { group: "general", keys: [mod("F", shift)], changeable: true },
+  newPage: { group: "general", keys: [mod("N")], changeable: true },
+  today: { group: "general", keys: [mod("J", shift)], changeable: true },
+  print: { group: "general", keys: [mod("P")], changeable: true },
+  settings: { group: "general", keys: [mod(",")], changeable: true },
+  sidebar: { group: "general", keys: [mod("M", shift)], changeable: true },
+  theme: { group: "general", keys: [mod("L", shift)], changeable: true },
   zoomIn: { group: "general", keys: [mod("+")] },
   zoomOut: { group: "general", keys: [mod("-")] },
   zoomReset: { group: "general", keys: [mod("0")] },
@@ -60,13 +66,17 @@ export const SHORTCUTS = {
     mac: [mod("Z", shift)],
   },
 
-  newTab: { group: "tabs", keys: [mod("T")] },
-  closeTab: { group: "tabs", keys: [mod("W")] },
-  nextTab: { group: "tabs", keys: [{ ctrl: true, key: "Tab" }] },
-  previousTab: { group: "tabs", keys: [{ ctrl: true, shift: true, key: "Tab" }] },
-  back: { group: "tabs", keys: withAlt("ArrowLeft"), mac: [mod("[")] },
-  forward: { group: "tabs", keys: withAlt("ArrowRight"), mac: [mod("]")] },
-  favorite: { group: "tabs", keys: [mod("D", shift)] },
+  newTab: { group: "tabs", keys: [mod("T")], changeable: true },
+  closeTab: { group: "tabs", keys: [mod("W")], changeable: true },
+  nextTab: { group: "tabs", keys: [{ ctrl: true, key: "Tab" }], changeable: true },
+  previousTab: {
+    group: "tabs",
+    keys: [{ ctrl: true, shift: true, key: "Tab" }],
+    changeable: true,
+  },
+  back: { group: "tabs", keys: withAlt("ArrowLeft"), mac: [mod("[")], changeable: true },
+  forward: { group: "tabs", keys: withAlt("ArrowRight"), mac: [mod("]")], changeable: true },
+  favorite: { group: "tabs", keys: [mod("D", shift)], changeable: true },
 
   bold: { group: "text", keys: [mod("B")] },
   italic: { group: "text", keys: [mod("I")] },
@@ -119,50 +129,82 @@ export const SHORTCUTS = {
   canvasText: { group: "canvas", keys: plain("T") },
   canvasEdit: { group: "canvas", keys: plain("Enter") },
   canvasLeave: { group: "canvas", keys: plain("Escape") },
+
+  newCollection: command,
+  newCanvas: command,
+  newFromTemplate: command,
+  newArea: command,
+  openHome: command,
+  openCalendar: command,
+  openMarkers: command,
+  openTags: command,
+  openMail: command,
+  openPasswords: command,
+  openCalculator: command,
+  openTemplates: command,
+  openArchive: command,
+  openTrash: command,
+  protectPage: command,
+  archivePage: command,
+  unarchivePage: command,
+  duplicatePage: command,
+  duplicateWithSubpages: command,
+  switchLanguage: command,
+  showShortcuts: command,
 } as const satisfies Record<string, Entry>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 export const SHORTCUT_IDS = Object.keys(SHORTCUTS) as ShortcutId[];
 
-/** The keys of a shortcut on this system; the first is the one shown next to a command. */
-export function shortcutKeys(id: ShortcutId, mac = isMac): readonly Shortcut[] {
+export function isChangeable(id: ShortcutId): boolean {
   const entry: Entry = SHORTCUTS[id];
-  return (mac && entry.mac) || entry.keys;
+  return entry.changeable === true;
 }
 
-export function mainShortcut(id: ShortcutId, mac = isMac): Shortcut {
-  const [first] = shortcutKeys(id, mac);
-  if (!first) throw new Error(`The shortcut "${id}" has no keys.`);
-  return first;
+/** The keys a shortcut has on this system unless they were changed (shortcutBindings.ts). */
+export function defaultKeys(id: ShortcutId, mac = isMac): readonly Shortcut[] {
+  const entry: Entry = SHORTCUTS[id];
+  return (mac && entry.mac) || entry.keys;
 }
 
 // Brackets sit elsewhere on many layouts (Option+5 on a German Mac); matched by their position, they
 // are where Cmd+[ is on an English keyboard.
 const BY_POSITION: Record<string, string> = { "[": "BracketLeft", "]": "BracketRight" };
+export const isBracket = (key: string) => key in BY_POSITION;
+const isDigit = (key: string) => /^[0-9]$/.test(key);
 
-/** How Mantine's `useHotkeys` names a shortcut, e.g. "mod+shift+F". */
-export function hotkeyName(shortcut: Shortcut): string {
+/**
+ * Whether a shortcut is found by the key's place rather than the character it types: brackets,
+ * digits (Shift+1 types "!" on one layout and "1" on another) and letters with ⌥ on macOS, where ⌥
+ * changes the character.
+ */
+export function usesPhysicalKey(shortcut: Shortcut, mac = isMac): boolean {
+  return (
+    shortcut.key in BY_POSITION ||
+    isDigit(shortcut.key) ||
+    (mac && shortcut.alt === true && /^[A-Z]$/i.test(shortcut.key))
+  );
+}
+
+/**
+ * How Mantine's `useHotkeys` names a shortcut, e.g. "meta+shift+F". ⌘ and Ctrl are named exactly:
+ * Mantine's `mod` would also take ⌃ on macOS and the Windows key elsewhere (D-149).
+ */
+export function hotkeyName(shortcut: Shortcut, mac = isMac): string {
+  const key =
+    BY_POSITION[shortcut.key] ??
+    (isDigit(shortcut.key)
+      ? `Digit${shortcut.key}`
+      : shortcut.key === "+"
+        ? "[plus]"
+        : shortcut.key);
   return [
-    shortcut.mod ? "mod" : null,
-    shortcut.ctrl ? "ctrl" : null,
+    mac && shortcut.mod ? "meta" : null,
+    (mac ? shortcut.ctrl : shortcut.mod || shortcut.ctrl) ? "ctrl" : null,
     shortcut.alt ? "alt" : null,
     shortcut.shift ? "shift" : null,
-    BY_POSITION[shortcut.key] ?? shortcut.key,
+    key,
   ]
     .filter(Boolean)
     .join("+");
-}
-
-/** Entries for `useHotkeys`: each key of the shortcut runs `handler`. */
-export function hotkeys(
-  id: ShortcutId,
-  handler: (event: KeyboardEvent) => void,
-  options?: HotkeyItemOptions,
-  mac = isMac,
-): HotkeyItem[] {
-  return shortcutKeys(id, mac).map((shortcut) => [
-    hotkeyName(shortcut),
-    handler,
-    shortcut.key in BY_POSITION ? { ...options, usePhysicalKeys: true } : options,
-  ]);
 }

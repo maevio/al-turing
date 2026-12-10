@@ -28,7 +28,19 @@ export type CellValue =
   | { t: "url"; v: string }
   | { t: "email"; v: string }
   | { t: "phone"; v: string }
-  | { t: "raw"; text: string };
+  | { t: "raw"; text: string }
+  /**
+   * The linked records of a relation (DB-15) in the order they were linked: sent to set them,
+   * returned as the value before. Rows show them through `links`, with titles (D-145).
+   */
+  | { t: "relation"; v: string[] };
+
+/** A record as a relation shows it (DB-15): enough for a chip that opens it. */
+export interface LinkedRecord {
+  id: string;
+  title: string;
+  icon: string | null;
+}
 
 /** A record of a collection as views show it (M7-2, D-69). */
 export interface RecordRow {
@@ -50,6 +62,8 @@ export interface RecordRow {
   preview?: string | null;
   /** The picture at the head of the record (ED-35). */
   cover?: RecordCover | null;
+  /** The records linked through each relation property, in the order shown (DB-15, D-145). */
+  links?: Record<string, LinkedRecord[]>;
 }
 
 /** A stored picture at the head of a record, and which part shows: 0 its top, 100 its bottom. */

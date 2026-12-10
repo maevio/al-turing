@@ -48,6 +48,8 @@ interface Props {
   renderPreview: (state: Uint8Array) => ReactNode;
   /** For pages without blocks: how a version comes back. They have no comparison by block. */
   prepareRestore?: PrepareRestore;
+  /** A protected page (ED-40): versions can be looked at, compared and named, not brought back. */
+  locked?: boolean;
 }
 
 export function VersionHistory({
@@ -57,6 +59,7 @@ export function VersionHistory({
   onClose,
   renderPreview,
   prepareRestore,
+  locked = false,
 }: Props) {
   const { t, language } = useI18n();
   const formats = useDateFormats();
@@ -160,7 +163,7 @@ export function VersionHistory({
 
   const restore = () =>
     run(async () => {
-      if (selected === CURRENT) return;
+      if (selected === CURRENT || locked) return;
       await restoreVersion(pageId, doc, selected, prepareRestore);
       onClose();
     }, "versions.restoreError");
@@ -173,7 +176,7 @@ export function VersionHistory({
 
   const bringBack = (blockId: string) =>
     run(async () => {
-      if (selected === CURRENT || !left) return;
+      if (selected === CURRENT || !left || locked) return;
       if (!keptBefore.current) {
         await keepStateBeforeRestore(pageId);
         keptBefore.current = true;
@@ -284,7 +287,7 @@ export function VersionHistory({
                   beforeLabel={labelOf(selected)}
                   afterLabel={labelOf(compareWith)}
                   onRestoreBlock={
-                    compareWith === CURRENT && selected !== CURRENT
+                    compareWith === CURRENT && selected !== CURRENT && !locked
                       ? (blockId) => void bringBack(blockId)
                       : undefined
                   }
@@ -329,12 +332,14 @@ export function VersionHistory({
           <Button
             size="xs"
             leftSection={<RotateCcw size={14} />}
-            disabled={busy || selected === CURRENT}
+            disabled={busy || selected === CURRENT || locked}
             onClick={() => void restore()}
           >
             {t("versions.restore")}
           </Button>
-          <span className={classes.meta}>{t("versions.restoreHint")}</span>
+          <span className={classes.meta}>
+            {locked ? t("readOnly.restoreBlocked") : t("versions.restoreHint")}
+          </span>
         </Stack>
       </Group>
     </Modal>

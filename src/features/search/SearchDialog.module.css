@@ -44,10 +44,30 @@
   min-width: 8rem;
 }
 
+/* Including the archive is a switch, not a choice among many: as wide as its label. */
+.archiveFilter {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
 /* A filter that narrows the search: framed in the accent color. */
 .filterActive input {
   border-color: var(--bw-accent);
   color: var(--bw-text);
+}
+
+/* Naming a search to save it (D-148): a row between the field and the filters. */
+.saveRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-sm) var(--bw-space-lg);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.saveName {
+  flex: 1;
+  min-width: 0;
 }
 
 /* No hits with filters set: the way back to all pages right there. */

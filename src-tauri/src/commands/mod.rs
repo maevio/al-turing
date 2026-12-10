@@ -449,6 +449,59 @@ pub async fn save_rescue_file(
     })?
 }
 
+/// Asks the user where to save the changed keyboard shortcuts and writes them there (D-149).
+/// Returns the path, or `None` if the user cancelled.
+#[tauri::command]
+pub async fn save_shortcuts_file(
+    app: AppHandle,
+    contents: String,
+) -> Result<Option<String>, CommandError> {
+    let Some(path) = choose_file(&app, |app| {
+        app.dialog()
+            .file()
+            .set_file_name("alturing-shortcuts.json")
+            .add_filter("JSON", &["json"])
+            .blocking_save_file()
+    })
+    .await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        notiz_core::atomic::write(&path, contents.as_bytes())?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|_| CommandError {
+        kind: "other",
+        message: "background task failed".into(),
+    })?
+}
+
+/// Lets the user choose a file of keyboard shortcuts and returns its text (D-149); what it holds
+/// is checked by the interface. `None` if the user cancelled.
+#[tauri::command]
+pub async fn open_shortcuts_file(app: AppHandle) -> Result<Option<String>, CommandError> {
+    let Some(path) = choose_file(&app, |app| {
+        app.dialog()
+            .file()
+            .add_filter("JSON", &["json"])
+            .blocking_pick_file()
+    })
+    .await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(Some(notiz_core::settings::read_preferences_file(&path)?))
+    })
+    .await
+    .map_err(|_| CommandError {
+        kind: "other",
+        message: "background task failed".into(),
+    })?
+}
+
 /// Result of an export: where the archive went and what it holds.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -539,6 +592,75 @@ pub async fn export_markdown(
     let target = path.clone();
     let report = blocking(app, move |workspace| {
         workspace.export_markdown(&target, &options)
+    })
+    .await?;
+    Ok(Some(ExportResult {
+        path: path.display().to_string(),
+        report: notiz_core::export::ExportReport {
+            pages: report.pages,
+            attachments: report.attachments,
+            bytes: report.bytes,
+        },
+    }))
+}
+
+/// What the HTML export needs besides the file: the pages, and its names and words in the UI
+/// language.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HtmlExport {
+    suggested_name: String,
+    /// Only this page and its sub-pages; `None` for everything.
+    root: Option<String>,
+    untitled: String,
+    attachments_folder: String,
+    collection_headers: notiz_core::collection::csv::CsvHeaders,
+    done_tag: String,
+    language: String,
+    /// Heading of the overview.
+    title: String,
+    overview: String,
+    subpages: String,
+}
+
+/// HTML export (IO-13, D-147) of everything or of one page with its sub-pages, as a ZIP the user
+/// places; `None` if cancelled.
+#[tauri::command]
+pub async fn export_html(
+    app: AppHandle,
+    options: HtmlExport,
+) -> Result<Option<ExportResult>, CommandError> {
+    let name = options.suggested_name.replace(['/', '\\'], "-");
+    let Some(path) = choose_file(&app, move |app| {
+        app.dialog()
+            .file()
+            .set_file_name(&name)
+            .add_filter("ZIP", &["zip"])
+            .blocking_save_file()
+    })
+    .await?
+    else {
+        return Ok(None);
+    };
+    let options = notiz_core::export::HtmlOptions {
+        files: notiz_core::export::MarkdownOptions {
+            root: options.root,
+            untitled: options.untitled,
+            attachments_folder: notiz_core::export::file_name(
+                &options.attachments_folder,
+                "attachments",
+            ),
+            collection_headers: options.collection_headers,
+            done_tag: options.done_tag,
+        },
+        language: options.language,
+        title: options.title,
+        overview: options.overview,
+        subpages: options.subpages,
+    };
+    let target = path.clone();
+    let report = blocking(app, move |workspace| {
+        workspace.export_html(&target, &options)
     })
     .await?;
     Ok(Some(ExportResult {

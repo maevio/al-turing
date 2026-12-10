@@ -31,7 +31,18 @@ interface FakeOption {
 const PHASES = ["todo", "doing", "done"];
 const rankOf = (option: FakeOption | undefined) => Math.max(0, PHASES.indexOf(option?.phase ?? ""));
 
-export type FakeSchema = Record<string, { name: string; type: string; options: FakeOption[] }>;
+export type FakeSchema = Record<
+  string,
+  {
+    name: string;
+    type: string;
+    options: FakeOption[];
+    /** Of a relation (DB-15): the collection it lists, and on a reverse property the owning one. */
+    target: string;
+    reverseOf: string;
+    deleted: boolean;
+  }
+>;
 
 const stringOf = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -41,9 +52,15 @@ export function fakeSchema(updates: Uint8Array[] | undefined): FakeSchema {
   const schema: FakeSchema = {};
   doc.getMap<Y.Map<unknown>>("properties").forEach((entry, id) => {
     const options = entry.get("options");
+    const config = entry.get("config");
+    const setting = (key: string) =>
+      stringOf(config instanceof Y.Map ? config.get(key) : undefined);
     schema[id] = {
       name: stringOf(entry.get("name")),
       type: stringOf(entry.get("type")),
+      target: setting("target"),
+      reverseOf: setting("reverseOf"),
+      deleted: typeof entry.get("deletedAt") === "number",
       options:
         options instanceof Y.Map
           ? [...(options as Y.Map<Y.Map<unknown>>)]
@@ -94,6 +111,8 @@ function asText(value: CellValue, options: FakeOption[]): string {
       return value.v ? "✓" : "✗";
     case "raw":
       return value.text;
+    case "relation":
+      return value.v.join(", ");
   }
 }
 
@@ -243,6 +262,7 @@ export function sortRows(
       case "phone":
         return value.v.toLocaleLowerCase("de");
       case "raw":
+      case "relation":
         return null;
     }
   };
@@ -308,6 +328,8 @@ function matches(row: RecordRow, filter: ViewFilter): boolean {
     "@created": { t: "number", v: row.createdAt },
     "@changed": { t: "number", v: row.updatedAt },
   };
+  const linked = row.links?.[filter.field];
+  if (linked && linked.length > 0) return matchesLinks(linked, filter);
   const value = filter.field.startsWith("@") ? system[filter.field] : row.values[filter.field];
   const number = value?.t === "number" ? value.v : null;
   const lower = value ? (textOf(value)?.toLowerCase() ?? null) : null;
@@ -353,6 +375,24 @@ function matches(row: RecordRow, filter: ViewFilter): boolean {
       return number !== null && number >= filter.number;
     case "search":
       return found(row, filter.text, filter.fields);
+  }
+}
+
+/** A filter on a relation that has links (DB-15): by the titles of the linked records. */
+function matchesLinks(linked: { title: string }[], filter: ViewFilter): boolean {
+  const titled = (text: string) =>
+    linked.some((record) => folded(record.title).includes(folded(text)));
+  switch (filter.op) {
+    case "empty":
+      return false;
+    case "notEmpty":
+      return true;
+    case "contains":
+      return titled(filter.text);
+    case "notContains":
+      return !titled(filter.text);
+    default:
+      return false;
   }
 }
 

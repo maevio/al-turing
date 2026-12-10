@@ -24,7 +24,7 @@ import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { ActionHistory, historyOf } from "./actionHistory";
 import classes from "./collections.module.css";
 import { madeWithUndo, recordFromTemplate, saveRecordAsTemplate } from "./recordTemplates";
-import { properties } from "./schema";
+import { properties, RELATION } from "./schema";
 import { useDocument } from "./useDocument";
 import { useRecordChange } from "./useRecordChange";
 import { TextField, ValueCell } from "./ValueCell";
@@ -57,7 +57,14 @@ function RecordValues({
   const loaded = useDocument(record.collectionId);
   const doc = loaded.kind === "ready" ? loaded.doc : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `loaded` changes with every update.
-  const columns = useMemo(() => (doc ? properties(doc) : []), [doc, loaded]);
+  const columns = useMemo(
+    () =>
+      (doc ? properties(doc) : []).filter(
+        // Nothing links to a template: the reverse side of a relation has nothing to show there.
+        (column) => !(record.template && column.type === RELATION && column.config.reverseOf),
+      ),
+    [doc, loaded, record.template],
+  );
   if (!doc || columns.length === 0) return null;
   const shownTitle = record.title || t("editor.titlePlaceholder");
   return (
@@ -72,6 +79,7 @@ function RecordValues({
                 doc={doc}
                 property={column}
                 value={record.values[column.id]}
+                links={record.links?.[column.id]}
                 label={t("collection.cell", names)}
                 endLabel={t("collection.dateEnd", names)}
                 rich

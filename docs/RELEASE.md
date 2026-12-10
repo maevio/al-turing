@@ -59,7 +59,7 @@ stay uncommitted: `git restore .` resets them. Installing: drag `target/release/
 
 | Job | Runner | Steps |
 |---|---|---|
-| Check | `macos-latest` (Apple Silicon), `windows-latest`, `ubuntu-22.04` (older glibc → runs on more distributions) | `npm ci`; Biome, `tsc --noEmit` and the workflow schema check; frontend build and the canvas bundle check; `cargo fmt --check` and `cargo clippy -- -D warnings`; Vitest and `cargo test --workspace`; on Linux also the npm license check and `npm audit` |
+| Check | `macos-26-intel` (Intel: the Apple Silicon runners were often unavailable, D-23), `windows-latest`, `ubuntu-22.04` (older glibc → runs on more distributions) | `npm ci`; Biome, `tsc --noEmit` and the workflow schema check; frontend build and the canvas bundle check; `cargo fmt --check` and `cargo clippy -- -D warnings`; Vitest and `cargo test --workspace`; on Linux also the npm license check and `npm audit` |
 | UI tests | `ubuntu-22.04` | Playwright with Chromium against the built interface (WebKit runs locally on macOS before every commit) |
 | Rust licenses and advisories | `ubuntu-22.04` | `cargo deny check` |
 

@@ -3,7 +3,7 @@
 import type { ColumnSummary } from "../../core/ipc";
 import type { MessageKey } from "../../i18n/messages";
 import { formatDate, formatNumber } from "./cellValues";
-import type { Property } from "./schema";
+import { type Property, RELATION } from "./schema";
 import { FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE } from "./view";
 
 export const CALCULATIONS = [
@@ -64,6 +64,8 @@ export function calculationsFor(field: string, columns: Property[]): Calculation
       return ["count", "checked", "unchecked", "percentChecked"];
     case "status":
       return ["count", ...FILLED, "percentDone"];
+    // Linked records are not added up (D-145).
+    case RELATION:
     case undefined:
       return [];
     default:

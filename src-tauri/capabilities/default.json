@@ -6,6 +6,8 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-theme",
-    "core:webview:allow-set-webview-zoom"
+    "core:window:allow-show",
+    "core:webview:allow-set-webview-zoom",
+    "core:webview:allow-print"
   ]
 }

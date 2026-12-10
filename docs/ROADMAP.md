@@ -331,6 +331,50 @@ needs the built app.
 - [x] M39-4 Review of M39
 - [x] M39-5 License GPL-3.0-only, rules for name and logo, contributor license agreement (D-143)
 
+### M40 – Feature review III (D-144)
+- [x] M40-1 Inventory and plan
+- [x] M40-2 Page tags: storage, row below the title, overview (NAV-22)
+- [x] M40-3 Tags in search, export and import (NAV-22)
+- [x] M40-4 Read-only pages (ED-40)
+- [x] M40-5 Print and PDF (IO-14)
+- [x] M40-6 Archive (NAV-27)
+- [x] M40-7 Superscript and subscript (ED-19)
+- [x] M40-8 Review of M40
+
+### M41 – Relations between records (DB-15, D-145)
+- [x] M41-1 Design and plan
+- [x] M41-2 Relation values: storage, projection, write API and reading with titles
+- [x] M41-3 Relations in the interface: property type, cells, cards, record page, filters
+- [x] M41-4 Two-way relations: the reverse property and editing from both sides
+- [x] M41-5 Copies and exchange: duplicating collections, CSV and Markdown export, archive round trip
+- [x] M41-6 Review of M41
+
+### M42 – The app on Windows (D-146)
+- [x] M42-1 System scroll bars and font, window size and start, browser keys and menu held back, mouse side buttons,
+  print title
+- [ ] M42-2 Checklist 99 in the built app on Windows
+
+### M43 – HTML export (IO-13, D-147)
+- [x] M43-1 Decision
+- [x] M43-2 Page renderer in the core: blocks, lists, toggles, tables, images, files, formulas, dates, markers, safe
+  links
+- [x] M43-3 The export as a site: `index.html`, navigation, collections as tables; command, sidebar and settings
+- [x] M43-4 Review of M43
+
+### M44 – Saved searches (SR-12, D-148)
+- [x] M44-1 Decision
+- [x] M44-2 Saved searches in the workspace document; saving and running them in the search dialog
+- [x] M44-3 The list in the sidebar with renaming and deleting; the command palette
+- [x] M44-4 Review of M44
+
+### M45 – Custom keyboard shortcuts (SET-08, D-149)
+- [x] M45-1 Decision
+- [x] M45-2 Changing the window's own keys in the overview: recording, rules, conflicts, stored per device; every
+  place that shows or registers a key follows
+- [x] M45-3 Keys for the commands of the command palette
+- [x] M45-4 Export and import of the shortcuts as a file; resetting all
+- [x] M45-5 Review of M45
+
 ### Later (should, order open)
 - M15 Sync between own devices (OFF-08, OFF-09): a design document first, then a folder-sync prototype
   (ARCHITECTURE §6)

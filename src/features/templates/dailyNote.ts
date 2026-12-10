@@ -32,9 +32,9 @@ export function findDailyNote(
   return found;
 }
 
-/** The journal page if it is still in the tree (not trashed, not gone). */
-export function journalPage(setup: DailySetup, visibleIds: ReadonlySet<string>): string | null {
-  return setup.journalPage && visibleIds.has(setup.journalPage) ? setup.journalPage : null;
+/** The journal page if the tree still shows it (not trashed, archived or gone). */
+export function journalPage(setup: DailySetup, treeIds: ReadonlySet<string>): string | null {
+  return setup.journalPage && treeIds.has(setup.journalPage) ? setup.journalPage : null;
 }
 
 /** The template for daily notes if it is still one (not trashed, not gone). */
@@ -70,7 +70,7 @@ export function useTodayNote(): () => Promise<OpenedNote | null> {
         latest.current.select(existing.id);
         return { id: existing.id, parentId: existing.parentId };
       }
-      let journal = journalPage(latest.current.dailySetup, latest.current.visibleIds);
+      let journal = journalPage(latest.current.dailySetup, latest.current.treeIds);
       if (!journal) {
         journal = await latest.current.createPage(null, {
           title: t("daily.journal"),

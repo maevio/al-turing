@@ -60,6 +60,20 @@ export function shortcutText(shortcut: Shortcut, names: KeyNames, mac = isMac): 
     .join("+");
 }
 
+/** The value of `aria-keyshortcuts` for a shortcut, e.g. "Meta+Shift+L"; none without a key. */
+export function ariaKeys(shortcut: Shortcut | undefined, mac = isMac): string | undefined {
+  if (!shortcut) return undefined;
+  return [
+    mac && shortcut.mod ? "Meta" : null,
+    (mac ? shortcut.ctrl : shortcut.mod || shortcut.ctrl) ? "Control" : null,
+    shortcut.alt ? "Alt" : null,
+    shortcut.shift ? "Shift" : null,
+    shortcut.key,
+  ]
+    .filter(Boolean)
+    .join("+");
+}
+
 /** Whether a click asks for a new tab (M21-1): Cmd+click on the Mac, Ctrl+click elsewhere. */
 export function wantsNewTab(event: { metaKey: boolean; ctrlKey: boolean }, mac = isMac): boolean {
   return mac ? event.metaKey : event.ctrlKey;

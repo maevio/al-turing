@@ -6,10 +6,13 @@ import { lazy, type ReactNode, Suspense, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { ViewActions } from "../../ui/ViewActions";
 import { VersionHistory } from "../history/VersionHistory";
+import { PageTags } from "../tags/PageTags";
+import { TagButton } from "../tags/TagPicker";
 import { FavoriteButton } from "../workspace/FavoriteButton";
 import { PageTitle } from "../workspace/PageTitle";
 import type { PageRecord } from "../workspace/tree";
 import { usePageDocument } from "../workspace/usePageDocument";
+import { useProtection } from "../workspace/useProtection";
 import classes from "./canvas.module.css";
 import { restoringCanvas } from "./canvasDoc";
 
@@ -43,16 +46,20 @@ export function CanvasView({ page, active, banner = null }: Props) {
   const { t } = useI18n();
   const state = usePageDocument(page.id, active);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const protection = useProtection(page, active);
 
   const loader = <Loader size="sm" aria-label={t("editor.loading")} />;
   return (
     <div className={classes.page}>
       {/* In a row of its own: the title must not share the page's height with the surface. */}
       <div>
-        <PageTitle page={page} />
+        <PageTitle page={page} readOnly={protection.locked} />
+        <PageTags pageId={page.id} />
       </div>
       <ViewActions active={active}>
+        {protection.badge}
         <FavoriteButton pageId={page.id} />
+        <TagButton pageId={page.id} />
         <Tooltip label={t("versions.open")}>
           <ActionIcon
             variant="subtle"
@@ -73,6 +80,7 @@ export function CanvasView({ page, active, banner = null }: Props) {
           opened={historyOpen}
           onClose={() => setHistoryOpen(false)}
           prepareRestore={restoringCanvas}
+          locked={protection.locked}
           renderPreview={(versionState) => (
             <div className={classes.preview}>
               <Suspense fallback={loader}>
@@ -91,7 +99,13 @@ export function CanvasView({ page, active, banner = null }: Props) {
         )}
         {state.kind === "ready" && (
           <Suspense fallback={loader}>
-            <CanvasSurface key={page.id} doc={state.doc} pageId={page.id} active={active} />
+            <CanvasSurface
+              key={page.id}
+              doc={state.doc}
+              pageId={page.id}
+              active={active}
+              locked={protection.locked}
+            />
           </Suspense>
         )}
       </section>

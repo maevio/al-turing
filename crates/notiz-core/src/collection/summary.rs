@@ -8,7 +8,9 @@
 use rusqlite::{Connection, params_from_iter};
 
 use super::property_infos;
-use super::query::{FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE, Sql, ViewQuery, base_where};
+use super::query::{
+    FIELD_CHANGED, FIELD_CREATED, FIELD_TITLE, Sql, ViewQuery, base_where, filter_scopes,
+};
 use super::values::{DONE, PHASES, PropertyInfo};
 use crate::error::CoreError;
 
@@ -110,7 +112,8 @@ pub fn summarize_column(
         // A property the schema does not know (any more) has no values to count.
         sql.bind(if property.is_some() { field } else { "" }.to_owned());
     }
-    sql.append(base_where(collection_id, query, &properties));
+    let scopes = filter_scopes(conn, collection_id, query)?;
+    sql.append(base_where(collection_id, query, &properties, &scopes));
     let summary = conn.query_row(&sql.text, params_from_iter(&sql.params), |row| {
         let count = |at: usize| -> rusqlite::Result<usize> {
             let value: i64 = row.get(at)?;

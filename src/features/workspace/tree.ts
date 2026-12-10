@@ -1,4 +1,5 @@
-// Page tree on the workspace document (ARCHITECTURE §3.2; NAV-01, NAV-11, NAV-12, NAV-13, NAV-15).
+// Page tree on the workspace document (ARCHITECTURE §3.2; NAV-01, NAV-11, NAV-12, NAV-13, NAV-15,
+// NAV-27).
 //
 // The tree lives in a Yjs map so that edits from several devices merge later (sync, M15).
 // Concurrent moves can produce cycles or point to missing parents; buildTree() resolves both
@@ -33,7 +34,17 @@ export interface PageRecord {
   scheduled?: string | null;
   /** The picture at the head of the page (ED-35). */
   cover?: PageCover | null;
+  /** Protected against changes of its content and title until the protection is lifted (ED-40). */
+  readOnly?: boolean;
+  /**
+   * When it went to the archive with its subpages (NAV-27): out of the tree, the favourites and the
+   * default search, but not deleted; links still lead to it. Missing or null = not archived.
+   */
+  archivedAt?: number | null;
 }
+
+/** Whether a page was archived itself (its subpages lie in the archive with it). */
+export const isArchived = (page: PageRecord): boolean => typeof page.archivedAt === "number";
 
 /** A stored picture, and which part of it shows: 0 its top, 100 its bottom. */
 export interface PageCover {
@@ -106,6 +117,8 @@ function read(id: string, entry: Y.Map<unknown>): PageRecord {
     scheduled:
       typeof entry.get("scheduled") === "string" ? (entry.get("scheduled") as string) : null,
     cover: readCover(entry),
+    readOnly: entry.get("readOnly") === true,
+    archivedAt: number("archivedAt"),
   };
 }
 
@@ -265,11 +278,11 @@ function treePages(doc: Y.Doc): Map<string, PageRecord> {
 }
 
 /**
- * The visible tree: trashed pages and everything below them are left out, and so are templates. A
- * page below a template (only possible through concurrent edits) counts as having no parent, so it
- * stays visible.
+ * The visible tree: trashed pages and everything below them are left out, and so are templates and,
+ * unless asked for, archived pages with everything below them (NAV-27). A page below a template
+ * (only possible through concurrent edits) counts as having no parent, so it stays visible.
  */
-export function buildTree(doc: Y.Doc): TreeNode[] {
+export function buildTree(doc: Y.Doc, options: { archived?: boolean } = {}): TreeNode[] {
   const pages = treePages(doc);
   const parents = effectiveParents(pages);
   const nodes = new Map<string, TreeNode>();
@@ -285,7 +298,15 @@ export function buildTree(doc: Y.Doc): TreeNode[] {
       page: node.page,
       children: prune(node.children),
     }));
-  return prune(roots);
+  const alive = prune(roots);
+  return options.archived === true ? alive : withoutArchived(alive);
+}
+
+/** The tree without the archived pages and everything below them (NAV-27). */
+export function withoutArchived(nodes: readonly TreeNode[]): TreeNode[] {
+  return nodes
+    .filter((node) => !isArchived(node.page))
+    .map((node) => ({ page: node.page, children: withoutArchived(node.children) }));
 }
 
 /** Finds a node anywhere in the visible tree. */
@@ -317,6 +338,38 @@ export function findPosition(
   return null;
 }
 
+/**
+ * Every page in the archive → the archived page it lies there with: itself, or the highest archived
+ * page above it, the one the archive lists. Give it the tree with the archived pages
+ * (`buildTree(doc, { archived: true })`).
+ */
+export function archiveOwners(roots: readonly TreeNode[]): Map<string, string> {
+  const owners = new Map<string, string>();
+  const visit = (node: TreeNode, owner: string | null) => {
+    const own = owner ?? (isArchived(node.page) ? node.page.id : null);
+    if (own !== null) owners.set(node.page.id, own);
+    for (const child of node.children) visit(child, own);
+  };
+  for (const node of roots) visit(node, null);
+  return owners;
+}
+
+/**
+ * The pages the archive lists: archived themselves and not lying in the archive with a page above
+ * them, the latest first. Give it the tree with the archived pages.
+ */
+export function archivedPages(roots: readonly TreeNode[]): PageRecord[] {
+  const found: PageRecord[] = [];
+  const visit = (nodes: readonly TreeNode[]) => {
+    for (const node of nodes) {
+      if (isArchived(node.page)) found.push(node.page);
+      else visit(node.children);
+    }
+  };
+  visit(roots);
+  return found.sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0) || compareKeys(a.id, b.id));
+}
+
 /** Pages that were moved to the trash themselves (their subpages travel with them), newest first. */
 export function trashedPages(doc: Y.Doc): PageRecord[] {
   return [...allPages(doc).values()]
@@ -327,9 +380,10 @@ export function trashedPages(doc: Y.Doc): PageRecord[] {
 function siblingKeys(doc: Y.Doc, parentId: string | null, excludeId?: string): string[] {
   const pages = treePages(doc);
   const parents = effectiveParents(pages);
+  // Positions count the siblings the tree shows, as where a page is dropped does.
   return [...pages.values()]
     .filter((page) => page.id !== excludeId && (parents.get(page.id) ?? null) === parentId)
-    .filter((page) => page.trashedAt === null)
+    .filter((page) => page.trashedAt === null && !isArchived(page))
     .map((page) => page.sortKey)
     .sort(compareKeys);
 }
@@ -422,6 +476,27 @@ export function setIcon(doc: Y.Doc, id: string, icon: string | null, now: number
     entry.set("icon", icon);
     entry.set("updatedAt", now);
   });
+}
+
+/**
+ * Protects a page against changes of its content and title, or lifts the protection (ED-40). Like
+ * a favourite, this is no change of the page: it keeps its place among the recently changed ones.
+ */
+export function setReadOnly(doc: Y.Doc, id: string, readOnly: boolean): void {
+  const entry = entryOf(doc, id);
+  if (readOnly) entry.set("readOnly", true);
+  else entry.delete("readOnly");
+}
+
+/**
+ * Moves a page with its subpages to the archive (NAV-27), or brings it back to its old place. Like
+ * a favourite, this is no change of the page itself. Templates are not in the tree.
+ */
+export function setArchived(doc: Y.Doc, id: string, archivedAt: number | null): void {
+  const entry = entryOf(doc, id);
+  if (entry.get("template") === true) throw new Error("a template has no place in the tree");
+  if (archivedAt === null) entry.delete("archivedAt");
+  else entry.set("archivedAt", archivedAt);
 }
 
 /** Gives a page a cover, moves the part shown, or (`null`) takes the cover away (ED-35). */

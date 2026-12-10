@@ -270,10 +270,19 @@
 .footer {
   flex: none;
   display: flex;
-  align-items: center;
+  /* The settings beside the last row, also when the archive stands above the trash. */
+  align-items: flex-end;
   gap: var(--bw-space-xs);
   padding: var(--bw-space-xs) var(--bw-space-sm);
   border-top: 1px solid var(--bw-border);
+}
+
+.footerRows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bw-space-xxs);
 }
 
 /* A part of the sidebar under a heading that folds it away (M18-2). The heading is a label in the

@@ -52,6 +52,8 @@ interface CoverOptions {
   onHistory: (action: HistoryAction) => void;
   /** Beside a view (a record's peek) the band stays inside the panel. */
   inset?: boolean;
+  /** A protected page (ED-40): the picture shows, nothing changes it. */
+  locked?: boolean;
 }
 
 /**
@@ -59,7 +61,7 @@ interface CoverOptions {
  * the caller to place: the band above everything, the button among the page's actions (D-127). The
  * button takes no room in the page itself, so the text starts where it does without a cover.
  */
-export function useCover({ cover, save, onHistory, inset = false }: CoverOptions): {
+export function useCover({ cover, save, onHistory, inset = false, locked = false }: CoverOptions): {
   band: ReactNode;
   add: ReactNode;
 } {
@@ -98,6 +100,9 @@ export function useCover({ cover, save, onHistory, inset = false }: CoverOptions
     onHistory(action);
   };
 
+  if (locked) {
+    return { band: cover && <LockedCover cover={cover} inset={inset} />, add: null };
+  }
   if (!cover) {
     return {
       band: null,
@@ -127,6 +132,30 @@ export function useCover({ cover, save, onHistory, inset = false }: CoverOptions
     ),
     add: null,
   };
+}
+
+/** The picture alone, at the part chosen for it. */
+function LockedCover({ cover, inset }: { cover: CoverValue; inset: boolean }) {
+  const { t } = useI18n();
+  const picture = usePictureUrl(cover.url);
+  return (
+    <div
+      className={classes.cover}
+      role="img"
+      aria-label={t("cover.label")}
+      data-inset={inset || undefined}
+    >
+      {picture && (
+        <img
+          className={classes.picture}
+          src={picture}
+          alt=""
+          draggable={false}
+          style={{ objectPosition: `50% ${cover.y}%` }}
+        />
+      )}
+    </div>
+  );
 }
 
 interface CoverProps {

@@ -17,6 +17,7 @@ import {
 import { CALLOUT_KINDS, type CalloutKind } from "../../core/ydoc/pageFormat";
 import { useOptionalI18n } from "../../i18n/I18nProvider";
 import classes from "./CalloutBlock.module.css";
+import { useEditable } from "./pageLock";
 
 export const CALLOUT_SYMBOLS: Record<CalloutKind, LucideIcon> = {
   note: Info,
@@ -77,6 +78,7 @@ function CalloutView({ block, editor, contentRef }: Props) {
   // Outside the app (the rows of the read view, D-88) there are no texts and no menus: the symbol
   // only shows the kind there.
   const i18n = useOptionalI18n();
+  const editable = useEditable(editor);
   const kind = block.props.kind;
   const KindSymbol = CALLOUT_SYMBOLS[kind];
   const choose = (next: CalloutKind) => {
@@ -88,7 +90,7 @@ function CalloutView({ block, editor, contentRef }: Props) {
   return (
     <div className={classes.callout} data-kind={kind}>
       <span className={classes.symbol} contentEditable={false}>
-        {i18n && editor.isEditable ? (
+        {i18n && editable ? (
           <KindMenu kind={kind} choose={choose} t={i18n.t} />
         ) : (
           <KindSymbol

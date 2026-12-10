@@ -7,13 +7,64 @@ All notable changes to al:turing (working title before 0.2.0: “Blattwerk”). 
 ## [Unreleased]
 
 ### Added
+- **Custom keyboard shortcuts** (D-149): in the shortcut overview of the settings, the pencil beside a shortcut of the
+  window (command palette, search, new page, daily note, print, settings, sidebar, theme, tabs, back and forward,
+  favourite) records a new key; commands of the command palette without a key, in the new group “Commands”, can get one.
+  Keys that would fire while typing or belong to the system are refused, a fixed shortcut that has the key is named,
+  and a key of another changeable shortcut can be taken over. The changes belong to this device: “Export …” and
+  “Import …” carry them to another one as a file, and “Reset all” brings back the defaults. Tooltips, the start page,
+  the sidebar and the command palette show the keys as they are set.
+- **Saved searches** (D-148): the bookmark button at the end of the search field saves the input with its filters under
+  a name. The new list “Saved searches” in the sidebar runs a search with one click and renames or deletes it from the
+  context menu; the empty search dialog lists them too, and the command palette finds them by name. A place that no
+  longer exists counts as everywhere. Saved searches belong to the workspace and travel with its export.
+- **HTML export** (D-147): the whole workspace, or a page with its sub-pages, as HTML pages to read in any browser
+  without the app – offline or on a web server. A ZIP with one page per file in the folders of the page tree, an
+  overview `index.html`, the way back up on every page and the sub-pages at its end; collections as tables of their
+  records; images and files in their own folder; light and dark like the system; no scripts. In the settings under
+  “Export and import” and in each page's menu.
+- **Page tags** (D-144): every page, collection and canvas can carry tags. The tag button above a page adds them, with
+  the most used tags suggested first; a row below the title shows them. The new overview “Tags” in the sidebar lists
+  every tag with its pages and renames, colours and deletes tags; a deleted tag can be brought back with its
+  assignments. Duplicating a page copies its tags. The marker overview has a new symbol so the two are not confused.
+- **Tags in search and exchange** (D-144): `tag:Name` narrows the search to pages with that tag and, typed alone, lists
+  them; `-tag:Name` leaves them out (typed alone, it lists all other pages), and a new filter “Tag” does the same with a
+  click. The Markdown export writes a page's tags as front matter, and the Markdown archive import and the import of
+  single `.md` files read them back as tags; other front matter fields stay visible as text. Notes from an `.enex` file
+  get their tags as page tags.
+- **Read-only pages** (D-144): a page or canvas can be protected against accidental changes from its menu in the
+  sidebar or from the command palette. A badge above it shows the protection and opens the page for editing until
+  it is left; versions, the cover and the ticks in the marker overview keep to the protection as well.
+- **Archive** (D-144): “Archive” in a page's menu in the sidebar or “Archive page” in the command palette takes a page
+  and its subpages out of the page tree, the favourites, quick open, the link suggestions and the search without
+  deleting anything. Links still lead to an archived page, which says so and brings it back with one click. “Archive
+  (n)” at the foot of the sidebar lists the archived pages, and the search filter “Include the archive” finds them.
+  Events of an archived collection leave the calendar and the upcoming list.
+- **Superscript and subscript** (D-144): two new buttons in the formatting toolbar raise or lower the selected text,
+  for formulas, footnote marks and units. Pasted and imported text keeps both, and the Markdown export writes them as
+  `<sup>` and `<sub>`, which its import reads back – as it now does with `<u>` for underline.
+- **Print and PDF** (D-144): ⌘P (Ctrl+P), “Print …” in a page's menu in the sidebar and “Print page …” in the
+  command palette print a page through the system's print dialog, which also saves it as a PDF. The printout shows
+  the title and the content, dark on white also in dark mode, without the app's controls.
 - **Date format** (D-137): Settings → Language and region offers a date format (`04.12.2027`, `04/12/2027`,
   `12/04/2027`, `2027-12-04` or written out) and a 12- or 24-hour clock for this device. The default, “Like the
   language”, keeps everything as before. The choice applies at once to dates in text, collections, versions, trash,
   backups, calendar, mail and templates, and the search finds a date in ISO form as well as in the local form.
 - Settings → About shows the copyright notice; on Windows the file properties of the app show it as well.
+- **Relations between records** (D-145): a new property type “Relation” links records of a collection to records of
+  another collection, or of the same one. The collection is chosen when the property is added. A cell shows the linked
+  records as chips that open them; the button next to them lists the records of the other collection with a search,
+  and a click links or unlinks one. Cards, lists and the record page show them too, and filters ask whether a record
+  links any and whether their titles contain a text. Links to a record in the trash stay and show again once it is
+  restored. A relation can show in the other collection too (two-way): a property there lists the records that link
+  each record, and links can be changed from either side. Copies of records keep their links, a duplicated collection
+  links the copies of its own records, and CSV and Markdown exports write the titles of the linked records.
 
 ### Changed
+- **Windows** (D-146): the app uses the system's thin overlay scroll bars, which hide while nothing scrolls, and on
+  Windows 11 the variable Segoe UI with all its weights. The window opens centred, fits on the screen also with large
+  display scaling and no longer flashes white at start. The side buttons of a mouse go back and forward through the
+  opened pages. A printed page or PDF is named after the page.
 - **License** (D-143): al:turing is free software under the GNU General Public License, version 3 only (GPL-3.0-only),
   instead of all rights reserved. The name and the logo are not covered by the license (`TRADEMARKS.md`). Pull requests
   are welcome under the contributor license agreement (`CLA.md`). Settings → About, the Windows installers and the DMG
@@ -29,6 +80,15 @@ All notable changes to al:turing (working title before 0.2.0: “Blattwerk”). 
   contributing.
 
 ### Fixed
+- On German, Italian and Spanish keyboards of a Mac, ⌘+ enlarges the interface again; it went forward instead, since “+”
+  sits where “]” is on an English keyboard (D-149). ⌃ with a letter no longer runs what ⌘ with that letter runs.
+- Escape in a dialog opened from the settings (a profile, a backup, a shortcut) closes only that dialog; the settings
+  closed with it.
+- Markdown export: a page named like a sibling's file (“Plan.md” beside “Plan”) no longer gives a folder and a file of
+  the same name, which could not be unpacked.
+- Windows: F5, Ctrl+R and the webview's own right-click menu no longer reload the window, and Ctrl+F, Ctrl+P and other
+  browser keys no longer open the webview's find bar, print the whole window or save it as a web page. A second launch
+  brings back a minimized window.
 - CSV import: postal codes and other numbers with a leading zero (`01067`) stay text and keep their zero.
 - Settings → About shows the app's own version immediately; the browser-based development mode showed a placeholder.
 - The list of third-party software in About names each package once; six packages were listed twice.

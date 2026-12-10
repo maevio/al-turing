@@ -307,3 +307,14 @@ export function shiftDate(value: DateValue, days: number, localZone: string): Da
 
 /** Milliseconds of a whole day; exported for the views' arithmetic. */
 export { DAY_MS };
+
+/**
+ * The events the calendar shows: none of collections in the archive (NAV-27), which rest like their
+ * schedules; calendar files are never archived.
+ */
+export function outsideArchive(
+  events: readonly CalendarEvent[],
+  archiveOwners: ReadonlyMap<string, string>,
+): CalendarEvent[] {
+  return events.filter((event) => event.external || !archiveOwners.has(event.collectionId));
+}

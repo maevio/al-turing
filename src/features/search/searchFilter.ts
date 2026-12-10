@@ -1,34 +1,21 @@
-// The filters of the search dialog (SR-07, D-137): where to search, which kind of page, and when it
-// changed or was created. What the controls hold, the places they offer and the filter the core gets
+// The filters of the search dialog (SR-07, D-137): where to search, which kind of page, when it
+// changed or was created, which tag it carries (D-144) and whether the archive counts (NAV-27). What
+// the controls hold, the places they offer and the filter the core gets
 // (crates/notiz-core/src/search_filter.rs).
 import type { SearchFilter } from "../../core/ipc";
+import type { FilterChoice, PeriodChoice } from "../workspace/searchChoice";
 import type { PageRecord } from "../workspace/tree";
+import type { TaggedPages } from "./tagQuery";
 
-export const KINDS = ["all", "flow", "database", "canvas"] as const;
-export type KindChoice = (typeof KINDS)[number];
-
-export const PERIODS = [
-  "any",
-  "changed:today",
-  "changed:7",
-  "changed:30",
-  "changed:365",
-  "created:today",
-  "created:7",
-  "created:30",
-  "created:365",
-] as const;
-export type PeriodChoice = (typeof PERIODS)[number];
-
-export interface FilterChoice {
-  /** "all", or the id of the page to search in, together with what lies below it. */
-  place: string;
-  kind: KindChoice;
-  period: PeriodChoice;
-}
-
-/** Every search starts without filters, so that no earlier choice hides hits unnoticed. */
-export const NO_FILTER: FilterChoice = { place: "all", kind: "all", period: "any" };
+// The choices themselves are part of the workspace document since they can be saved (D-148).
+export {
+  type FilterChoice,
+  KINDS,
+  type KindChoice,
+  NO_FILTER,
+  PERIODS,
+  type PeriodChoice,
+} from "../workspace/searchChoice";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -43,8 +30,28 @@ export function periodStart(period: Exclude<PeriodChoice, "any">, now: Date): nu
   return now.getTime() - Number(span) * DAY;
 }
 
-/** The filter for the core; undefined when nothing is narrowed. */
-export function searchFilterOf(choice: FilterChoice, now: Date): SearchFilter | undefined {
+/**
+ * The archived pages a search leaves out (NAV-27): every page in the archive, unless the choice
+ * includes the archive or searches in a page that lies there.
+ */
+export function archivedLeftOut(
+  choice: FilterChoice,
+  archiveOwners: ReadonlyMap<string, string>,
+): string[] {
+  return choice.archived || archiveOwners.has(choice.place) ? [] : [...archiveOwners.keys()];
+}
+
+/**
+ * The filter for the core; undefined when nothing is narrowed. The tag of the choice comes in
+ * `tagged`, together with the tags of the input, as the pages that carry them; `leftOut` are the
+ * archived pages to leave out (`archivedLeftOut`).
+ */
+export function searchFilterOf(
+  choice: FilterChoice,
+  now: Date,
+  tagged?: TaggedPages,
+  leftOut: readonly string[] = [],
+): SearchFilter | undefined {
   const filter: SearchFilter = {};
   if (choice.place !== "all") filter.under = choice.place;
   if (choice.kind !== "all") filter.kind = choice.kind;
@@ -53,12 +60,33 @@ export function searchFilterOf(choice: FilterChoice, now: Date): SearchFilter | 
     if (choice.period.startsWith("changed:")) filter.changedSince = since;
     else filter.createdSince = since;
   }
+  if (tagged?.only) filter.onlyPages = tagged.only;
+  // The core leaves out these pages and the records of the collections among them.
+  const except = [...(tagged?.except ?? []), ...leftOut];
+  if (except.length > 0) filter.exceptPages = except;
   return Object.keys(filter).length > 0 ? filter : undefined;
 }
 
-/** Whether the choice narrows the search at all. */
+/** Whether the choice narrows the search at all (the archive only widens it). */
 export const narrows = (choice: FilterChoice): boolean =>
-  choice.place !== "all" || choice.kind !== "all" || choice.period !== "any";
+  choice.place !== "all" ||
+  choice.kind !== "all" ||
+  choice.period !== "any" ||
+  choice.tag !== "all";
+
+/**
+ * The places to offer: those around the open page, and the chosen place where it lies elsewhere (a
+ * saved search, D-148), so that the filter shows where the search looks.
+ */
+export function placesWithChoice(
+  places: PageRecord[],
+  choice: FilterChoice,
+  pages: ReadonlyMap<string, PageRecord>,
+): PageRecord[] {
+  if (choice.place === "all" || places.some((page) => page.id === choice.place)) return places;
+  const chosen = pages.get(choice.place);
+  return chosen ? [...places, chosen] : places;
+}
 
 /**
  * The places to search in: the open page and the pages above it, nearest first. Pages in the trash

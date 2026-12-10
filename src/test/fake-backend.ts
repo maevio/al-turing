@@ -57,9 +57,19 @@ import { mailHandlers, resetFakeMail } from "./fakeMail";
 import { fakeMarkerPlaces } from "./fakeMarkers";
 import { fakePreview } from "./fakePreview";
 import { profileHandlers } from "./fakeProfiles";
+import {
+  copyFakeLinks,
+  fakeLinksOf,
+  linkedIds,
+  owningIds,
+  resetFakeLinks,
+  setFakeLinks,
+  setFakeReverse,
+} from "./fakeRelations";
 import { fakeSearch, placesOf } from "./fakeSearch";
 import {
   type FakeCsv,
+  type FakeSchema,
   fakeCellValue,
   fakeManualOrder,
   fakeSchema,
@@ -206,11 +216,42 @@ function unusedReport(): {
     : { due: 0, dueBytes: 0, waiting: 0, waitingBytes: 0, scannedAt: null };
 }
 
+/** A row as views show it: values as their properties show them, relations with their records. */
+const shownRow = (row: RecordRow, schema: FakeSchema): RecordRow => ({
+  ...row,
+  values: shownValues(row.values, schema),
+  links: fakeLinksOf(row, schema, fakeRecords, (id) => fakeSchema(fakeDocuments.get(id))),
+});
+
 function fail(kind: string, message: string): never {
   throw { kind, message };
 }
 
 type Handler = (payload: unknown) => unknown;
+
+/** An export as files (Markdown, HTML): counts the pages like the core, writes nothing. */
+function treeExport(suggestedName: string, root: string | null): ExportResult {
+  const tree = new Y.Doc();
+  Y.applyUpdate(tree, Y.mergeUpdates(fakeDocuments.get(FAKE_WORKSPACE_DOC) ?? []));
+  const pages = tree.getMap<Y.Map<unknown>>("pages");
+  const children = new Map<string | null, string[]>();
+  for (const [id, entry] of pages) {
+    const parent = (entry.get("parentId") as string | null | undefined) ?? null;
+    children.set(parent, [...(children.get(parent) ?? []), id]);
+  }
+  // Like the core: pages in the trash and everything below them stay out.
+  const count = (ids: string[]): number =>
+    ids
+      .filter((id) => pages.get(id)?.get("trashedAt") == null)
+      .reduce((sum, id) => sum + 1 + count(children.get(id) ?? []), 0);
+  const exported = count(root ? [root] : (children.get(null) ?? []));
+  return {
+    path: `/fake/${suggestedName}`,
+    pages: exported,
+    attachments: 0,
+    bytes: 1024 * exported,
+  };
+}
 
 const handlers: Record<string, Handler> = {
   // ENIGMA, the password vault (M23): fakeEnigma.ts.
@@ -390,6 +431,7 @@ const handlers: Record<string, Handler> = {
       template,
     };
     (template ? fakeTemplates : fakeRecords).push(row);
+    copyFakeLinks(source.id, row.id);
     fakeDocuments.set(row.id, [parts.payload.slice()]);
     const schema = fakeSchema(fakeDocuments.get(row.collectionId));
     return { ...row, values: shownValues(row.values, schema) };
@@ -407,23 +449,37 @@ const handlers: Record<string, Handler> = {
       fail("invalidUpdate", "records are only copied into an empty collection");
     }
     const now = Date.now();
-    return rows
+    const planned = rows
       .filter((row) => row.collectionId === sourceCollectionId && row.trashedAt === null)
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-      .map((source, index) => {
-        const row: RecordRow = {
-          ...source,
-          id: crypto.randomUUID(),
-          collectionId: targetCollectionId,
-          createdAt: now + index,
-          updatedAt: now + index,
-          values: structuredClone(source.values),
-        };
-        (source.template ? fakeTemplates : fakeRecords).push(row);
-        fakeDocuments.set(row.id, []);
-        const hasBlocks = (fakeDocuments.get(source.id)?.length ?? 0) > 0;
-        return { sourceId: source.id, id: row.id, hasBlocks };
-      });
+      .map((source) => ({ source, id: crypto.randomUUID() }));
+    // Links within the collection point to the copies (D-145).
+    const copies = new Map(planned.map(({ source, id }) => [source.id, id]));
+    const own = new Set(
+      Object.entries(fakeSchema(fakeDocuments.get(sourceCollectionId)))
+        .filter(
+          ([, property]) =>
+            property.type === "relation" &&
+            property.target === sourceCollectionId &&
+            !property.reverseOf,
+        )
+        .map(([id]) => id),
+    );
+    return planned.map(({ source, id }, index) => {
+      const row: RecordRow = {
+        ...source,
+        id,
+        collectionId: targetCollectionId,
+        createdAt: now + index,
+        updatedAt: now + index,
+        values: structuredClone(source.values),
+      };
+      (source.template ? fakeTemplates : fakeRecords).push(row);
+      copyFakeLinks(source.id, row.id, own, copies);
+      fakeDocuments.set(row.id, []);
+      const hasBlocks = (fakeDocuments.get(source.id)?.length ?? 0) > 0;
+      return { sourceId: source.id, id: row.id, hasBlocks };
+    });
   },
   record_templates: (payload): RecordRow[] => {
     const { collectionId } = payload as { collectionId: string };
@@ -435,8 +491,7 @@ const handlers: Record<string, Handler> = {
     const { id } = payload as { id: string };
     const row = anyRecord(id);
     if (!row) return null;
-    const schema = fakeSchema(fakeDocuments.get(row.collectionId));
-    return { ...row, values: shownValues(row.values, schema) };
+    return shownRow(row, fakeSchema(fakeDocuments.get(row.collectionId)));
   },
   find_records: (payload): RecordRow[] => {
     const { text, limit } = payload as { text: string; limit: number };
@@ -505,7 +560,7 @@ const handlers: Record<string, Handler> = {
       .filter(
         (row) => row.collectionId === collectionId && (row.trashedAt !== null) === query.trashed,
       )
-      .map((row) => ({ ...row, values: shownValues(row.values, schema) }));
+      .map((row) => shownRow(row, schema));
     const sorted = sortRows(
       filterRows(rows, query.filters),
       query.sorts,
@@ -535,7 +590,7 @@ const handlers: Record<string, Handler> = {
         .filter(
           (row) => row.collectionId === collectionId && (row.trashedAt !== null) === query.trashed,
         )
-        .map((row) => ({ ...row, values: shownValues(row.values, schema) })),
+        .map((row) => shownRow(row, schema)),
       query.filters,
     );
     return summarizeRows(rows, schema, field);
@@ -551,7 +606,7 @@ const handlers: Record<string, Handler> = {
       filterRows(
         fakeRecords
           .filter((row) => row.collectionId === collectionId && row.trashedAt === null)
-          .map((row) => ({ ...row, values: shownValues(row.values, schema) })),
+          .map((row) => shownRow(row, schema)),
         query.filters,
       ),
       query.sorts,
@@ -570,6 +625,43 @@ const handlers: Record<string, Handler> = {
     const row = anyRecord(recordId);
     if (!row) fail("unknownDocument", `unknown record ${recordId}`);
     if (value?.t === "raw") fail("invalidUpdate", "an unconverted old value cannot be written");
+    // Relations (DB-15) keep their links apart from the values, like the core.
+    const property = fakeSchema(fakeDocuments.get(row.collectionId))[propertyId];
+    const isRelation = property?.type === "relation";
+    if (value !== null && (value.t === "relation") !== isRelation) {
+      fail("invalidUpdate", `property ${propertyId} takes no such value`);
+    }
+    if (property && isRelation) {
+      // The reverse side of a two-way relation lists records of the owning collection (`target`).
+      const inTarget = (id: string, untrashed: boolean) =>
+        fakeRecords.some(
+          (other) =>
+            other.id === id &&
+            other.collectionId === property.target &&
+            (!untrashed || other.trashedAt === null),
+        );
+      const ids = value?.t === "relation" ? value.v : [];
+      const owner = property.reverseOf;
+      if (owner) {
+        const owning = property.target
+          ? fakeSchema(fakeDocuments.get(property.target))[owner]
+          : null;
+        if (!owning || owning.deleted || owning.target !== row.collectionId) {
+          fail("invalidUpdate", "the owning side of this relation is gone");
+        }
+      }
+      const owning = (id: string) => inTarget(id, false);
+      const linked = owner
+        ? owningIds(owner, recordId).filter(owning)
+        : linkedIds(recordId, propertyId);
+      if (ids.some((id) => !linked.includes(id) && !inTarget(id, false))) {
+        fail("invalidUpdate", "no record of the linked collection");
+      }
+      const shown = (id: string) => inTarget(id, true);
+      if (owner) return setFakeReverse(recordId, owner, ids, shown, owning);
+      row.updatedAt = Date.now();
+      return setFakeLinks(recordId, propertyId, ids, shown);
+    }
     const previous = row.values[propertyId] ?? null;
     const empty = !value || ("v" in value && (value.v === "" || isEmptySet(value.v)));
     if (empty) delete row.values[propertyId];
@@ -836,26 +928,11 @@ const handlers: Record<string, Handler> = {
   },
   export_markdown: (payload): ExportResult => {
     const { suggestedName, root } = payload as { suggestedName: string; root: string | null };
-    const tree = new Y.Doc();
-    Y.applyUpdate(tree, Y.mergeUpdates(fakeDocuments.get(FAKE_WORKSPACE_DOC) ?? []));
-    const pages = tree.getMap<Y.Map<unknown>>("pages");
-    const children = new Map<string | null, string[]>();
-    for (const [id, entry] of pages) {
-      const parent = (entry.get("parentId") as string | null | undefined) ?? null;
-      children.set(parent, [...(children.get(parent) ?? []), id]);
-    }
-    // Like the core: pages in the trash and everything below them stay out.
-    const count = (ids: string[]): number =>
-      ids
-        .filter((id) => pages.get(id)?.get("trashedAt") == null)
-        .reduce((sum, id) => sum + 1 + count(children.get(id) ?? []), 0);
-    const exported = count(root ? [root] : (children.get(null) ?? []));
-    return {
-      path: `/fake/${suggestedName}`,
-      pages: exported,
-      attachments: 0,
-      bytes: 1024 * exported,
-    };
+    return treeExport(suggestedName, root);
+  },
+  export_html: (payload): ExportResult => {
+    const { options } = payload as { options: { suggestedName: string; root: string | null } };
+    return treeExport(options.suggestedName, options.root);
   },
   import_start: async (payload): Promise<ImportOutcome> => {
     const { labels } = payload as { labels: ImportLabels };
@@ -1051,6 +1128,16 @@ const handlers: Record<string, Handler> = {
     console.info(`[fake] save_rescue_file ${name}\n${contents}`);
     return `/fake/${name}`;
   },
+  // Web mode has no file dialogs: the saved file goes to "fake.savedShortcuts", the chosen one comes
+  // from "fake.shortcutsFile" (none there: the dialog was cancelled).
+  save_shortcuts_file: (payload): string => {
+    localStorage.setItem(
+      "fake.savedShortcuts",
+      String((payload as { contents?: unknown }).contents),
+    );
+    return "/fake/alturing-shortcuts.json";
+  },
+  open_shortcuts_file: (): string | null => localStorage.getItem("fake.shortcutsFile"),
   register_close_guard: () => undefined,
   confirm_close: () => undefined,
   selftest_scenario: () => null,
@@ -1245,4 +1332,5 @@ export function uninstallFakeBackend(): void {
   fakeBackups = [];
   resetFakeEnigma();
   resetFakeMail();
+  resetFakeLinks();
 }

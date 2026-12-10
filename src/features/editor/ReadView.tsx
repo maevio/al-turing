@@ -1,7 +1,6 @@
 // The read view of a very large page (D-88): looks like the editor (same HTML structure and styles,
 // from the editor library) but builds only the blocks on screen, so even 10,000 blocks are there at
 // once. It never writes. A click into the text hands over to the editor at that place.
-import { BlockNoteEditor, nodeToBlock } from "@blocknote/core";
 import { applyBlockNoteCSSVariablesFromTheme } from "@blocknote/mantine";
 import { Button, Group, Text, useComputedColorScheme } from "@mantine/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -17,28 +16,14 @@ import {
 import { createPortal } from "react-dom";
 import type * as Y from "yjs";
 import { useI18n } from "../../i18n/I18nProvider";
-import { AttachmentCard } from "./AttachmentBlock";
-import { ContentButtonFace } from "./ContentButtonBlock";
-import { DateChipView } from "./DateChip";
-import { Formula } from "./Formula";
-import formulaClasses from "./Formula.module.css";
 import { findAction } from "./findKeys";
-import { LazyImage } from "./ImageBlock";
 import { isOpenableUrl } from "./links";
-import { formulaTexts } from "./MathBlock";
 import { OpenLinkDialog } from "./OpenLinkDialog";
 import { REVEAL_ROOT_EVENT } from "./outline";
-import { PageRefView } from "./PageRef";
 import classes from "./ReadView.module.css";
-import {
-  offsetIn,
-  type Placeholder,
-  type PmJson,
-  placeholderHosts,
-  readModel,
-  withPlaceholders,
-} from "./readModel";
-import { CONTENT_FRAGMENT, schema } from "./schema";
+import { offsetIn, type Placeholder, type PmJson, placeholderHosts, readModel } from "./readModel";
+import { CONTENT_FRAGMENT } from "./schema";
+import { RowRenderer, readOnlyMarkup, Slot } from "./staticBlocks";
 import { editorThemes } from "./theme";
 import type { StartAt } from "./useViewState";
 
@@ -53,32 +38,6 @@ const ESTIMATED_ROW_PX = 30;
 const OVERSCAN_ROWS = 8;
 /** Changes from elsewhere (another window, an import) are taken over after this pause. */
 const REFRESH_DELAY_MS = 150;
-
-interface Rendered {
-  html: string;
-  placeholders: Placeholder[];
-}
-
-/** Turns blocks into the editor's HTML with an editor that is never shown; remembers each result. */
-class RowRenderer {
-  private readonly editor = BlockNoteEditor.create({ schema });
-  private readonly cache = new WeakMap<PmJson, Rendered>();
-
-  render(json: PmJson): Rendered {
-    const cached = this.cache.get(json);
-    if (cached) return cached;
-    const node = this.editor.pmSchema.nodeFromJSON(json);
-    const block = nodeToBlock<
-      typeof schema.blockSchema,
-      typeof schema.inlineContentSchema,
-      typeof schema.styleSchema
-    >(node, this.editor.prosemirrorState.doc);
-    const { block: shown, placeholders } = withPlaceholders(block);
-    const rendered = { html: this.editor.blocksToFullHTML([shown]), placeholders };
-    this.cache.set(json, rendered);
-    return rendered;
-  }
-}
 
 /** The page's blocks, read again shortly after anything changed them. */
 function useReadModel(doc: Y.Doc) {
@@ -104,44 +63,6 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   if (position) return { node: position.offsetNode, offset: position.offset };
   const range = document.caretRangeFromPoint?.(x, y);
   return range ? { node: range.startContainer, offset: range.startOffset } : null;
-}
-
-function Slot({ placeholder }: { placeholder: Placeholder }) {
-  const { t } = useI18n();
-  if (placeholder.kind === "pageRef") return <PageRefView pageId={placeholder.pageId} />;
-  if (placeholder.kind === "inlineMath") {
-    return <Formula source={placeholder.source} display={false} texts={formulaTexts(t)} />;
-  }
-  if (placeholder.kind === "date") return <DateChipView day={placeholder.day} />;
-  const props = placeholder.props;
-  if (placeholder.kind === "math") {
-    return (
-      <div className={formulaClasses.block}>
-        <Formula source={String(props.source ?? "")} display texts={formulaTexts(t)} />
-      </div>
-    );
-  }
-  if (placeholder.kind === "contentButton") {
-    return (
-      <ContentButtonFace
-        label={String(props.label ?? "")}
-        templateId={String(props.templateId ?? "")}
-      />
-    );
-  }
-  const url = String(props.url ?? "");
-  const name = String(props.name ?? "");
-  if (placeholder.kind === "file") return <AttachmentCard url={url} name={name} />;
-  const caption = String(props.caption ?? "");
-  const width = typeof props.previewWidth === "number" ? props.previewWidth : undefined;
-  return (
-    <div className="bn-file-block-content-wrapper">
-      <div className="bn-visual-media-wrapper">
-        <LazyImage url={url} name={name} width={width} />
-      </div>
-      {caption && <p className="bn-file-caption">{caption}</p>}
-    </div>
-  );
 }
 
 interface RowProps {
@@ -191,20 +112,6 @@ function Row({ json, number, index, offset, renderer, measure }: RowProps) {
   );
 }
 
-/**
- * The row's markup as the page shows it: a top-level numbered list item gets its number, and
- * checkboxes look as in the editor without taking clicks or the focus (the styles let clicks through
- * to the row, which starts editing).
- */
-function readOnlyMarkup(html: string, number: number | null): string {
-  const boxes = html.replace(/(<input type="checkbox"[^>]*?) disabled=""/g, '$1 tabindex="-1"');
-  if (number === null) return boxes;
-  return boxes.replace(
-    /(data-content-type="numberedListItem"[^>]*?data-index=")\d+"/,
-    `$1${number}"`,
-  );
-}
-
 interface Props {
   doc: Y.Doc;
   active: boolean;
@@ -213,9 +120,14 @@ interface Props {
   /** True between the request to edit and the editor taking over. */
   preparing: boolean;
   onEdit: (request: EditRequest) => void;
+  /**
+   * A protected page (ED-40): it stays in this view, a click starts no editor. Finding still builds
+   * the editor, which marks the hits.
+   */
+  locked?: boolean;
 }
 
-export function ReadView({ doc, active, count, preparing, onEdit }: Props) {
+export function ReadView({ doc, active, count, preparing, onEdit, locked = false }: Props) {
   const { t } = useI18n();
   const scheme = useComputedColorScheme("light");
   const { blocks, numbers } = useReadModel(doc);
@@ -313,7 +225,7 @@ export function ReadView({ doc, active, count, preparing, onEdit }: Props) {
       return;
     }
     // Buttons of a file or page link do their own thing; selected text is meant to be copied.
-    if (target.closest("button, input") || !window.getSelection()?.isCollapsed) return;
+    if (locked || target.closest("button, input") || !window.getSelection()?.isCollapsed) return;
     const outer = target.closest<HTMLElement>(".bn-block-outer[data-id]");
     if (!outer) return;
     const inline = outer.querySelector(":scope > .bn-block > .bn-block-content .bn-inline-content");
@@ -333,7 +245,7 @@ export function ReadView({ doc, active, count, preparing, onEdit }: Props) {
         <Text size="sm" role={preparing ? "status" : undefined}>
           {preparing ? t("readView.preparing") : t("readView.notice", { count })}
         </Text>
-        {!preparing && (
+        {!preparing && !locked && (
           <Button
             className={classes.edit}
             size="compact-sm"

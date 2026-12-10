@@ -18,6 +18,7 @@ import * as markers from "../markers/markers";
 import type { Area } from "./areas";
 import { type CopyStore, copyContents, insertCopies, planDuplicate } from "./duplicate";
 import { favoritePages, moveFavorite, setFavorite } from "./favorites";
+import * as saved from "./savedSearches";
 import {
   markDone,
   readSchedules,
@@ -26,6 +27,7 @@ import {
   type ScheduleSettings,
   setSchedule,
 } from "./schedules";
+import * as tags from "./tags";
 import type { PageKind } from "./tree";
 import * as tree from "./tree";
 import { type FocusOptions, type FocusRequest, useNavigation } from "./useNavigation";
@@ -43,12 +45,22 @@ export interface WorkspaceContextValue {
   /** The symbol and color of the workspace's tile (D-129). */
   look: tree.WorkspaceLook;
   setLook: (change: Partial<tree.WorkspaceLook>) => void;
+  /** The tree as the sidebar shows it: without the trash and the archive. */
   roots: tree.TreeNode[];
   trash: tree.PageRecord[];
   /** Every page, trashed ones included (page links look up titles here). */
   pages: Map<string, tree.PageRecord>;
-  /** Pages shown in the tree: neither they nor an ancestor are in the trash. */
+  /**
+   * Pages that open as pages of the tree: neither they nor a page above them are in the trash.
+   * Archived ones count too (links still lead to them); `treeIds` are those the tree shows.
+   */
   visibleIds: Set<string>;
+  /** Pages the tree shows: visible and not in the archive. */
+  treeIds: Set<string>;
+  /** Pages the archive lists (NAV-27), the latest first; their subpages lie there with them. */
+  archived: tree.PageRecord[];
+  /** Every page in the archive → the listed archived page it lies there with (maybe itself). */
+  archiveOwners: ReadonlyMap<string, string>;
   /** Records opened as pages; they are not in the tree. */
   recordIds: ReadonlySet<string>;
   /** Templates not in the trash, oldest first (D-108); they open like pages but are not in the tree. */
@@ -102,6 +114,20 @@ export interface WorkspaceContextValue {
   setCover: (id: string, cover: tree.PageCover | null) => void;
   /** Makes a page at the top an area, changes it, or (`null`) makes it a plain page (M20-1). */
   setArea: (id: string, area: Area | null) => void;
+  /** Page tags (NAV-22, D-144), sorted by name; deleted ones are left out. */
+  tagDefs: tags.TagDef[];
+  /** Deleted tags, to bring them back. */
+  deletedTagDefs: tags.TagDef[];
+  /** Every page with tags → the ids of its tags, sorted by name. */
+  pageTags: Map<string, string[]>;
+  /** Changes tags or their assignments and returns what the change returns; each change is a step of
+   * its own to undo. */
+  changeTags: <T>(change: (doc: Y.Doc) => T) => T;
+  /** Saved searches (SR-12, D-148), sorted by name; deleted ones are left out. */
+  savedSearches: saved.SavedSearch[];
+  /** Saves, renames or deletes saved searches and returns what the change returns; not part of the
+   * tree's undo, like the tag definitions. */
+  changeSavedSearches: <T>(change: (doc: Y.Doc) => T) => T;
   /** Paragraph markers of the workspace (M14-6, D-99), in their order. */
   markerDefs: markers.MarkerDef[];
   /** Deleted markers, to bring them back. */
@@ -109,6 +135,10 @@ export interface WorkspaceContextValue {
   /** Changes the marker definitions (the base set, one's own, renaming, deleting). */
   changeMarkers: (change: (doc: Y.Doc) => void) => void;
   move: (id: string, parentId: string | null, index: number) => void;
+  /** Moves a page with its subpages to the archive (NAV-27); a step of its own to undo. */
+  archive: (id: string) => void;
+  /** Brings an archived page back to its place in the tree. */
+  unarchive: (id: string) => void;
   moveToTrash: (id: string) => void;
   restore: (id: string) => void;
   deleteForever: (id: string) => void;
@@ -131,6 +161,8 @@ export interface WorkspaceContextValue {
   /** Forgets the schedule of a record template deleted for good (pages: `deleteForever` does it). */
   removeSchedule: (templateId: string) => void;
   setFavorite: (id: string, favorite: boolean) => void;
+  /** Protects a page against changes of its content and title, or lifts it (ED-40). */
+  setReadOnly: (id: string, readOnly: boolean) => void;
   /** Moves a favorite before another one (null: to the end). */
   moveFavorite: (id: string, beforeId: string | null) => void;
   /** Undo/redo the last tree change made here (one step per operation, BH-UR). */
@@ -156,6 +188,8 @@ export interface NewPageOptions {
   scheduled?: string;
   /** The page an import landed below (IO-10, D-119): offers to undo the import. */
   importRoot?: boolean;
+  /** Tags by name (D-144), e.g. those of an imported note: given in the same step as the page. */
+  tags?: string[];
   /**
    * Writes the first content (a template's, D-108). The page appears in the tree only once this
    * content is stored, so a failure never leaves a half-made page behind.
@@ -197,6 +231,19 @@ const copyStore: CopyStore = {
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+/** The ids of every page in a tree. */
+function idsOf(roots: readonly tree.TreeNode[]): Set<string> {
+  const ids = new Set<string>();
+  const collect = (nodes: readonly tree.TreeNode[]) => {
+    for (const node of nodes) {
+      ids.add(node.page.id);
+      collect(node.children);
+    }
+  };
+  collect(roots);
+  return ids;
+}
 
 export function WorkspaceProvider({
   children,
@@ -247,15 +294,23 @@ export function WorkspaceProvider({
   }, [doc]);
 
   // Tracks only local tree edits (origin null); loaded or synced changes are never undone here.
+  // Tagging a page counts as such an edit (D-144); the tag definitions do not.
   useEffect(() => {
     if (!doc) return;
-    const manager = new Y.UndoManager(doc.getMap("pages"));
+    const manager = new Y.UndoManager([doc.getMap("pages"), tags.assignedMap(doc)]);
     setUndoManager(manager);
     return () => manager.destroy();
   }, [doc]);
 
+  // The archived pages count as pages of the tree; the sidebar leaves them out (NAV-27).
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
-  const roots = useMemo(() => (doc ? tree.buildTree(doc) : []), [doc, version]);
+  const aliveRoots = useMemo(
+    () => (doc ? tree.buildTree(doc, { archived: true }) : []),
+    [doc, version],
+  );
+  const roots = useMemo(() => tree.withoutArchived(aliveRoots), [aliveRoots]);
+  const archived = useMemo(() => tree.archivedPages(aliveRoots), [aliveRoots]);
+  const archiveOwners = useMemo(() => tree.archiveOwners(aliveRoots), [aliveRoots]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
   const trash = useMemo(() => (doc ? tree.trashedPages(doc) : []), [doc, version]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
@@ -279,24 +334,26 @@ export function WorkspaceProvider({
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
   const schedules = useMemo(() => (doc ? readSchedules(doc) : []), [doc, version]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
+  const tagDefs = useMemo(() => (doc ? tags.tagDefs(doc) : []), [doc, version]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
+  const deletedTagDefs = useMemo(() => (doc ? tags.deletedTagDefs(doc) : []), [doc, version]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
+  const pageTags = useMemo(
+    () => (doc ? tags.pageTagIds(doc, tagDefs) : new Map<string, string[]>()),
+    [doc, version, tagDefs],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
+  const savedSearches = useMemo(() => (doc ? saved.savedSearches(doc) : []), [doc, version]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
   const markerDefs = useMemo(() => (doc ? markers.markerDefs(doc) : []), [doc, version]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal of the Yjs document
   const deletedMarkerDefs = useMemo(
     () => (doc ? markers.deletedMarkerDefs(doc) : []),
     [doc, version],
   );
-  const visibleIds = useMemo(() => {
-    const ids = new Set<string>();
-    const collect = (nodes: tree.TreeNode[]) => {
-      for (const node of nodes) {
-        ids.add(node.page.id);
-        collect(node.children);
-      }
-    };
-    collect(roots);
-    return ids;
-  }, [roots]);
-  const favorites = useMemo(() => favoritePages(pages.values(), visibleIds), [pages, visibleIds]);
+  const visibleIds = useMemo(() => idsOf(aliveRoots), [aliveRoots]);
+  const treeIds = useMemo(() => idsOf(roots), [roots]);
+  const favorites = useMemo(() => favoritePages(pages.values(), treeIds), [pages, treeIds]);
   // Records can be opened as pages (DB-32), but are not in the tree: those opened so far.
   const [recordIds, setRecordIds] = useState<ReadonlySet<string>>(new Set());
   // Templates open like pages, to be edited (D-108).
@@ -331,6 +388,9 @@ export function WorkspaceProvider({
       trash,
       pages,
       visibleIds,
+      treeIds,
+      archived,
+      archiveOwners,
       recordIds,
       templates,
       selectedId: navigation.selectedId,
@@ -391,6 +451,8 @@ export function WorkspaceProvider({
             });
             if (options.icon) tree.setIcon(current, id, options.icon, Date.now());
             if (options.cover) tree.setCover(current, id, options.cover, Date.now());
+            for (const name of options.tags ?? [])
+              tags.tagPageByName(current, id, name, Date.now());
           };
           // The tree's undo follows only changes without an origin.
           current.transact(add, options.scheduled ? SCHEDULE_ORIGIN : null);
@@ -429,20 +491,50 @@ export function WorkspaceProvider({
         if (newPicture) undoManager?.stopCapturing();
       },
       setArea: (id, area) => withDoc((current) => tree.setArea(current, id, area, Date.now())),
+      tagDefs,
+      deletedTagDefs,
+      pageTags,
+      changeTags: <T,>(change: (current: Y.Doc) => T): T => {
+        if (!doc) throw new Error("workspace is not loaded");
+        undoManager?.stopCapturing();
+        const result = change(doc);
+        undoManager?.stopCapturing();
+        return result;
+      },
+      savedSearches,
+      changeSavedSearches: <T,>(change: (current: Y.Doc) => T): T => {
+        if (!doc) throw new Error("workspace is not loaded");
+        return change(doc);
+      },
       markerDefs,
       deletedMarkerDefs,
       changeMarkers: (change) => withDoc(change),
       move: (id, parentId, index) =>
         withDoc((current) => tree.movePage(current, id, parentId, index, Date.now())),
+      // Steps of their own to undo, apart from a rename typed just before.
+      archive: (id) => {
+        undoManager?.stopCapturing();
+        withDoc((current) => tree.setArchived(current, id, Date.now()));
+        undoManager?.stopCapturing();
+      },
+      unarchive: (id) => {
+        undoManager?.stopCapturing();
+        withDoc((current) => tree.setArchived(current, id, null));
+        undoManager?.stopCapturing();
+      },
       moveToTrash: (id) => {
         withDoc((current) => tree.trashPage(current, id, Date.now()));
         navigation.close(id);
       },
       restore: (id) => withDoc((current) => tree.restorePage(current, id, Date.now())),
-      // A template's schedule goes with it (D-112).
+      // A template's schedule goes with it (D-112), the tags of the pages too (D-144).
       deleteForever: (id) =>
         withDoc((current) =>
-          current.transact(() => removeSchedules(current, tree.deletePermanently(current, id))),
+          current.transact(() => {
+            const gone = tree.deletePermanently(current, id);
+            removeSchedules(current, gone);
+            tags.removePageTags(current, gone);
+          }),
         ),
       subpageCount: (id) => (doc ? tree.subtreeIds(doc, id).length - 1 : 0),
       favorites,
@@ -460,6 +552,12 @@ export function WorkspaceProvider({
       removeSchedule: (templateId) => withDoc((current) => removeSchedules(current, [templateId])),
       setFavorite: (id, favorite) =>
         withDoc((current) => setFavorite(current, pages.values(), id, favorite)),
+      setReadOnly: (id, readOnly) => {
+        // A step of its own to undo, apart from a rename typed just before.
+        undoManager?.stopCapturing();
+        withDoc((current) => tree.setReadOnly(current, id, readOnly));
+        undoManager?.stopCapturing();
+      },
       moveFavorite: (id, beforeId) =>
         withDoc((current) => moveFavorite(current, favorites, id, beforeId)),
       undo: () => undoManager?.undo(),
@@ -473,6 +571,9 @@ export function WorkspaceProvider({
       trash,
       pages,
       visibleIds,
+      treeIds,
+      archived,
+      archiveOwners,
       recordIds,
       templates,
       templateIds,
@@ -487,6 +588,10 @@ export function WorkspaceProvider({
       schedules,
       markerDefs,
       deletedMarkerDefs,
+      tagDefs,
+      deletedTagDefs,
+      pageTags,
+      savedSearches,
     ],
   );
 

@@ -1,6 +1,6 @@
 // A file taken over outside a page (the import chooser): it becomes a new page; a note export with
 // several notes becomes a page with the report and one subpage per note, which the import's undo
-// puts into the trash together (IO-10, ImportRootBar).
+// puts into the trash together (IO-10, ImportRootBar). The tags of a note go with its page (D-144).
 import type { NewPageOptions } from "../workspace/WorkspaceProvider";
 import { escapeHtml } from "./documents/pdfLayout";
 import type { DocumentResult, ImportedPart } from "./documents/readDocument";
@@ -25,7 +25,12 @@ export async function importAsPages(
   const { fillWithPart } = await import("../editor/documentImport");
   const [only] = result.parts;
   if (result.parts.length === 1 && only) {
-    return workspace.createPage(null, { title: only.title, open: true, fill: fillWithPart(only) });
+    return workspace.createPage(null, {
+      title: only.title,
+      open: true,
+      fill: fillWithPart(only),
+      tags: only.tags,
+    });
   }
   const report: ImportedPart = {
     title: texts.rootTitle,
@@ -40,7 +45,12 @@ export async function importAsPages(
     fill: fillWithPart(report),
   });
   for (const part of result.parts) {
-    await workspace.createPage(root, { title: part.title, open: false, fill: fillWithPart(part) });
+    await workspace.createPage(root, {
+      title: part.title,
+      open: false,
+      fill: fillWithPart(part),
+      tags: part.tags,
+    });
   }
   return root;
 }

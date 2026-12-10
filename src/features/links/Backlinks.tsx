@@ -144,7 +144,16 @@ export function Backlinks({ pageId, active }: Props) {
                   />
                 </span>
               </div>
-              <Button size="compact-sm" variant="default" onClick={() => void link(mention)}>
+              <Button
+                size="compact-sm"
+                variant="default"
+                // The link would go into the other page: not while that page is protected (ED-40).
+                disabled={workspace.pages.get(mention.pageId)?.readOnly === true}
+                title={
+                  workspace.pages.get(mention.pageId)?.readOnly ? t("readOnly.blocked") : undefined
+                }
+                onClick={() => void link(mention)}
+              >
                 {t("backlinks.link")}
               </Button>
             </div>

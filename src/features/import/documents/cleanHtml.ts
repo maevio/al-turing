@@ -1,8 +1,8 @@
 // HTML from other programs, reduced to what a page can hold (docs/IMPORT.md §4): headings,
 // paragraphs, lists, tasks, tables, quotes, code, links and pictures with bold, italic, underline,
-// strikethrough and alignment. Everything else goes – scripts, styles, forms, frames, event
-// handlers, foreign addresses for anything but links. The HTML is read in a document without a
-// window (DOMParser), so nothing in it runs or loads while it is cleaned.
+// strikethrough, superscript, subscript and alignment. Everything else goes – scripts, styles,
+// forms, frames, event handlers, foreign addresses for anything but links. The HTML is read in a
+// document without a window (DOMParser), so nothing in it runs or loads while it is cleaned.
 import { isWordHtml, normalizeWordHtml } from "../../editor/paste";
 import { escapeHtml } from "./pdfLayout";
 
@@ -54,6 +54,8 @@ const RENAMED: Record<string, string> = {
   s: "s",
   strike: "s",
   del: "s",
+  sup: "sup",
+  sub: "sub",
   code: "code",
   kbd: "code",
   samp: "code",
@@ -134,6 +136,9 @@ function styleTags(element: Element): string[] {
   const decoration = `${style(element, "text-decoration")} ${style(element, "text-decoration-line")}`;
   if (decoration.includes("underline")) tags.push("u");
   if (decoration.includes("line-through")) tags.push("s");
+  const alignment = style(element, "vertical-align");
+  if (alignment === "super") tags.push("sup");
+  if (alignment === "sub") tags.push("sub");
   return tags;
 }
 

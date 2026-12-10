@@ -47,14 +47,15 @@ Principles:
 | `core/ipc/` | **The only place that calls `invoke()`**; a typed function for every Rust command, one file per area (`documents`, `records`, `storage` …), all exported through `index.ts` | `@tauri-apps/api` |
 | `core/persistence/` | Queue for Yjs updates, group commit, retries, save status | `core/ipc`, `yjs` |
 | `core/ydoc/` | Loading and unloading the Yjs documents (workspace and open pages), life cycle | `core/*`, `yjs` |
-| `features/workspace/` | Page tree logic on the workspace document (create, move, duplicate, trash, template schedules); in the UI only page titles, the favourite star and the duplicate action | `core/*`, `features/markers`, `features/links` (deep links), `features/templates` (only `copy.ts`, D-133), `features/collections` (only `copyCollection.ts`, D-133), `i18n`, `ui` |
+| `features/workspace/` | Page tree logic on the workspace document (create, move, duplicate, trash, template schedules, the models of page tags and saved searches); in the UI only page titles, the favourite star, the duplicate action and the read-only badge | `core/*`, `features/markers`, `features/links` (deep links), `features/templates` (only `copy.ts`, D-133), `features/collections` (only `copyCollection.ts`, D-133), `i18n`, `ui` |
+| `features/tags/` | Page tags (NAV-22, D-144): the row below a title, the tag picker, the tag overview | `features/workspace`, `i18n`, `ui` |
 | `features/sidebar/` | The page tree UI with drag and drop and keyboard control; entry to search, trash, export and templates | `features/workspace`, `features/search`, `features/history`, `features/settings`, `features/templates`, `ui` |
-| `features/editor/` | **The only place that imports BlockNote** (D-04); custom blocks, paste rules, find in page | `core/*`, `features/workspace` (page links, focus, templates of the content button), `features/markers` (D-99), `features/search/fold` (same text folding), `features/history` (version preview), `features/import` (document import dialog, D-119), `i18n`, `ui` |
-| `features/canvas/` | **The only place that imports Excalidraw** (D-05), through `import()`; text containers reuse the editor (D-81) | `core/*`, `features/editor`, `features/history`, `features/workspace`, `i18n`, `ui` |
+| `features/editor/` | **The only place that imports BlockNote** (D-04); custom blocks, paste rules, find in page, printing (IO-14) | `core/*`, `features/workspace` (page links, focus, templates of the content button), `features/markers` (D-99), `features/search/fold` (same text folding), `features/history` (version preview), `features/import` (document import dialog, D-119), `features/tags` (tags in the page header), `i18n`, `ui` |
+| `features/canvas/` | **The only place that imports Excalidraw** (D-05), through `import()`; text containers reuse the editor (D-81) | `core/*`, `features/editor`, `features/history`, `features/tags`, `features/workspace`, `i18n`, `ui` |
 | `features/import/` | The running import in the status bar, undo on its page (D-83); reading documents (PDF, .docx, .html, .mht, .md, .enex) and the import selection ([IMPORT.md](IMPORT.md), D-117 to D-120) | `core/*`, `features/workspace`, `features/editor` (only `documentImport`, lazy), `i18n`, `ui` |
-| `features/search/` | Quick switcher and full-text search (results come from Rust) | `core/ipc`, `features/workspace`, `ui` |
+| `features/search/` | Quick switcher and full-text search (results come from Rust), `tag:` and the tag filter (D-144), saving and running saved searches (D-148) | `core/ipc`, `features/workspace`, `ui` |
 | `features/history/` | Version history, trash, restoring | `core/*`, `features/workspace`, `ui` |
-| `features/collections/` | Collections: schema in the collection document, records through the core's write API (D-69), record templates (D-109), status phases (`status.ts`), groups (`groups.ts`, `useGroupRows.ts`), column totals (`calculations.ts`), list and gallery views (D-135), URL, e-mail and phone values (`linkValues.ts`), search in a view (`viewSearch.ts`, D-137) | `core/*`, `features/workspace`, `features/templates`, `features/editor` (record content through `PageView`), `features/calendar`, `features/markers`, `features/links`, `features/settings` (only `PictureTile`), `i18n`, `ui` |
+| `features/collections/` | Collections: schema in the collection document, records through the core's write API (D-69), record templates (D-109), status phases (`status.ts`), groups (`groups.ts`, `useGroupRows.ts`), column totals (`calculations.ts`), list and gallery views (D-135), URL, e-mail and phone values (`linkValues.ts`), search in a view (`viewSearch.ts`, D-137), relations (`RelationPicker.tsx`, `relationTargets.ts`, `twoWay.ts`, D-145) | `core/*`, `features/workspace`, `features/templates`, `features/editor` (record content through `PageView`), `features/calendar`, `features/markers`, `features/links`, `features/settings` (only `PictureTile`), `features/tags`, `i18n`, `ui` |
 | `features/templates/` | Templates (D-108, [TEMPLATES.md](TEMPLATES.md)): save, apply (copying at the level of Yjs documents), placeholders, overview, daily note, starter templates, schedules (D-112) | `core/*`, `features/workspace`, `features/markers`, `features/canvas` (canvas document, without Excalidraw), `features/editor` (content button context, D-111), `i18n`, `ui` |
 | `features/settings/` | Settings in categories (D-134): appearance, editor, sidebar, language and region, shortcuts, workspace and its location, backups, export and import, network | `core/*`, `features/workspace`, `ui` |
 | `features/calculator/` | Calculator (D-113): pure modules (`expression`, `bases`, `ipv4`, `ipv6`, `units`) and one panel per tab; stores nothing in the workspace | `features/links` (copy), `i18n`, `ui` |
@@ -77,7 +78,7 @@ Principles:
 | `backup` | Online backup, verification, rotation, restore, second backup location |
 | `attachments` | Content-addressed files (SHA-256), atomic writing, clean-up |
 | `import` | Framework for imports from other applications and their sources (D-83) |
-| `export` | Lossless export and import of a whole workspace, Markdown export ([EXPORT_FORMAT.md](EXPORT_FORMAT.md)) |
+| `export` | Lossless export and import of a whole workspace, Markdown and HTML export ([EXPORT_FORMAT.md](EXPORT_FORMAT.md)) |
 | `atomic` | Writing a file atomically (temp file → fsync → rename → fsync of the directory) |
 | `workspace` | The open workspace as the only interface for the shell: start-up order and documents in `workspace.rs`, the other areas in submodules (`files`, `records`, `finding`, `transfer`, `versions`, `backups`, `outside`) |
 
@@ -113,11 +114,21 @@ pages:  Y.Map<pageId, Y.Map {
           sortKey: string,             // fractional index (order among siblings)
           title: string, icon: string | null,
           cover?: "attachment:<hash>", coverY?: number,   // cover image and crop 0–100 (ED-35, D-135)
+          readOnly?: true,             // protected against changes of content and title (ED-40, D-144)
+          archivedAt?: number,         // in the archive with its subpages, out of tree and search (NAV-27, D-144)
           kind: "flow" | "canvas" | "database",
           createdAt: number, updatedAt: number,
           trashedAt: number | null      // trash (a flag instead of deleting)
         }>
 ```
+
+Further maps of the workspace document: `markerDefs` (paragraph markers, [MARKERS.md](MARKERS.md)), and for page tags
+(NAV-22, D-144) `tagDefs` (tag ID → `Y.Map { name, color, createdAt, deletedAt? }`) and `pageTags`
+(`"<pageId>:<tagId>"` → time of tagging, one entry per assignment, so concurrent tagging merges). Implemented in
+`src/features/workspace/tags.ts`; the core reads them for the Markdown export and adds them for an import by the same
+rules (`crates/notiz-core/src/tags.rs`). Saved searches (SR-12, D-148) live in `savedSearches` (search ID →
+`Y.Map { name, query, place, kind, period, tag, archived, createdAt, deletedAt? }`), implemented in
+`src/features/workspace/savedSearches.ts`.
 
 Moving a page sets `parentId` and `sortKey`. Concurrent moves on two devices may later create a cycle or point to a
 deleted parent; both are resolved deterministically when reading (`effectiveParents`): in a cycle the page with the
@@ -332,10 +343,10 @@ tokens in `src/ui/tokens.ts` – no colour values in components; a chosen accent
 `src/ui/accentColors.ts` from hue and saturation onto the lightness of the tokens. View settings of the device – accent,
 transparency, sidebar width, its entries and their order (D-131), the outline beside pages (D-132), typeface, size and
 width of page text and spell checking (`src/ui/editorText.ts`, D-134), the interface size (`src/ui/interfaceZoom.ts`),
-the first day of the week (`src/ui/weekStart.ts`), date and time formats (`src/ui/dateFormat.ts`, D-137) – are kept in
-`localStorage`; the workspace picture is kept in its meta map. The interface size is applied by the webview itself
-(`applyInterfaceZoom` in `src/core/ipc`), not by CSS. Mantine styles are loaded only by `main.tsx`; the editor brings
-only its own (D-134).
+the first day of the week (`src/ui/weekStart.ts`), date and time formats (`src/ui/dateFormat.ts`, D-137), changed
+keyboard shortcuts (`src/ui/shortcutBindings.ts`, D-149) – are kept in `localStorage`; the workspace picture is kept in
+its meta map. The interface size is applied by the webview itself (`applyInterfaceZoom` in `src/core/ipc`), not by CSS.
+Mantine styles are loaded only by `main.tsx`; the editor brings only its own (D-134).
 
 ## 10. Repository layout
 
@@ -378,6 +389,7 @@ al-turing/
 | `features/editor/undoSteps.ts` | What one undo step is (D-43) |
 | `features/editor/paste.ts`, `editorKeys.ts` | Paste rules, select all, plain text, splitting headings, strikethrough with ⇧⌘X, paragraph/heading/quote with Alt+Shift on Windows and Linux (D-134) |
 | `ui/shortcutCatalog.ts`, `ui/shortcuts.ts`, `ui/useShortcutText.ts` | All shortcuts in one list: the window's keys (`useHotkeys`), the shortcuts in the command palette and tooltips, and the overview in the settings; notation per system (D-134) |
+| `ui/shortcutBindings.ts`, `ui/shortcutRules.ts`, `ui/useWindowShortcuts.ts`, `features/settings/ShortcutDialog.tsx` | Changed shortcuts of the device (D-149): the keys every place reads, recording a key and its rules, conflicts, the file of shortcuts; the window's keys and the palette's commands register through `useWindowShortcuts` |
 | `features/editor/nestOnDrop.ts` | Nesting by dragging, toolbar hidden while dragging (D-47) |
 | `features/editor/blockActions.ts`, `BlockHandleMenu.tsx`, `splitPage.ts` | Block handle menu: convert, duplicate, delete, split (D-40, D-46) |
 | `features/editor/attachments.ts`, `UploadPanel.tsx` | Images through the attachment store (D-41) |
@@ -390,6 +402,13 @@ al-turing/
 | `features/editor/viewState.ts`, `useViewState.ts`, `useHistoryKeys.ts` | Cursor and scroll position per page, undo outside the text |
 | `features/editor/rescue.ts`, `largePage.ts`, `sampleContent.ts` | Rescue file, thresholds and notice for large pages, test content for measurements |
 | `features/workspace/favorites.ts`, `FavoriteButton.tsx`, `features/sidebar/Favorites.tsx` | Favourites: a `favoriteKey` per page, the area above the tree, the star in the page header (D-90) |
+| `features/workspace/tags.ts`, `features/tags/` (`PageTags`, `TagPicker`, `TagChip`, `TagsView`, `shownTag.ts`) | Page tags (NAV-22, D-144): definitions and assignments in the workspace document, the row below the title, the picker in the bar above a page, the overview as an app view; duplicates copy tags, deleting a page for good removes its assignments |
+| `features/search/searchInput.ts` (`splitTags`), `tagQuery.ts`, `notiz-core/src/search_filter.rs` (`only_pages`, `except_pages`), `search.rs` (`listing`) | Tags in the search (D-144): `tag:`/`-tag:` are taken out of the input, the tags turn into the pages carrying them, the core narrows to those (a record counts where its collection stands); tags without words list their pages, the last changed first |
+| `notiz-core/src/tags.rs`, `export/files.rs` (`with_tags`), `import/front_matter.rs`, `features/import/documents/frontMatter.ts` | Tags in Markdown (D-144): front matter above a page in the Markdown export; the archive import and the file import read it back, the `.enex` import takes the tags of a note |
+| `features/workspace/useProtection.tsx`, `features/editor/pageLock.ts`, `features/workspace/tree.ts` (`setReadOnly`) | Read-only pages (ED-40, D-144): the badge and the temporary opening of the view, the editor's read-only switch with a filter for changes that do not come from the document, the canvas in view mode |
+| `features/archive/` (`ArchiveDialog`, `ArchivedBar`, `useArchivePage`, `archiveRequest.ts`), `features/workspace/tree.ts` (`setArchived`, `archiveOwners`, `withoutArchived`), `features/search/searchFilter.ts` (`archivedLeftOut`) | Archive (NAV-27, D-144): `archivedAt` on the archived page; the workspace context keeps the whole tree (`visibleIds`), the tree as shown (`roots`, `treeIds`) and the archive (`archived`, `archiveOwners`); the list at the foot of the sidebar, the band above an archived page, the pages left out of the search unless included |
+| `features/editor/scriptStyles.ts`, `OwnFormattingToolbar.tsx`, `features/import/documents/cleanHtml.ts`, `notiz-core/src/export/markdown.rs`, `import/markdown.rs` (`html_mark`) | Superscript and subscript (ED-19, D-144): two text styles of the editor's schema; their buttons after strikethrough in the library's formatting toolbar, one taking the other's place; `<sup>`, `<sub>` and `vertical-align` in pasted and imported HTML; in Markdown `<sup>` and `<sub>` out and, with `<u>`, back in |
+| `features/editor/print/` (`PrintHost`, `PrintSheet`), `features/editor/staticBlocks.tsx`, `features/workspace/printRequest.ts` | Print and PDF (IO-14, D-144): requests from the sidebar, the command palette and ⌘P; the print sheet beside the app's root, drawn with the read view's renderer; the print layout in `@media print`; on macOS `window.print()` through the webview permission `core:webview:allow-print` |
 | `features/workspace/duplicate.ts`, `useDuplicatePage.ts`, `features/templates/copy.ts` (`Retarget`), `features/collections/copyCollection.ts`, `notiz-core/src/collection.rs` (`copy_records_into`) | Duplicating pages (NAV-14, D-133): first all documents (for collections the core copies the records at the same time), then the contents saved one by one, finally all entries in one transaction into the tree; links inside the copy point to the copies, also to copied records |
 | `notiz-core/src/ics/` (`reader`, `expand`, `zones`), `notiz-core/src/calendar_sources.rs`, `src-tauri/src/commands/calendars.rs` | Calendar files (M19-5, D-93): own ICS reader, recurrence (`rrule`), time zones (`chrono-tz`, Windows names); copies in the data folder, sources in the device settings |
 | `features/templates/` (`copy.ts`, `templateActions.ts`, `placeholders.ts`, `dailyNote.ts`, `starters.ts`, `TemplatesView.tsx`, `TemplatePicker.tsx`, `TemplateBar.tsx`), `notiz-core/src/projection.rs` | Page templates (D-108): copies at the level of Yjs documents with new block IDs, the overview as an app view, “page from template”, a band above an open template, placeholders (TPL-03), daily note with journal (TPL-05), starter templates (TPL-07); the `page` projection leaves templates out |
@@ -401,6 +420,7 @@ al-turing/
 | `notiz-core/src/search.rs` (`trigram_query`, `marks`), migration 0012 `page_trigram` | Substring search (D-98): a trigram index without its own text, matches after the whole-word matches |
 | `notiz-core/src/recent.rs`, migration 0011, `features/workspace/recentPages.ts`, `features/sidebar/Recent.tsx` | Recently visited (per device) and edited (`page_activity`, maintained by the indexer) – sidebar, quick switcher, start page (D-97) |
 | `app/NativeUndoGuard.tsx` | Catches unhandled Cmd/Ctrl+Z so the webview's built-in undo never touches (hidden) pages (D-94) |
+| `app/DesktopWindow.tsx`, `app/windowInput.ts`, `src-tauri/tauri.windows.conf.json` | The window on each system (D-146): shown once the app has drawn (hidden at start on Windows), browser keys and the webview's own menu held back, mouse side buttons for back and forward; Windows uses the system's overlay scroll bars |
 | `app/HomeView.tsx`, `app/DateCard.tsx`, `app/homeParts.ts`, `app/greeting.ts` | The start page (D-127, D-141): greeting, date card, quick access, recently used, upcoming, favourites |
 | `notiz-core/src/calendar.rs`, `features/calendar/` (`CalendarView`, `CollectionCalendar`, `MonthView`, `WeekView`, `ListView`, `useEventMoves`, `calendarModel`, `useUpcoming`, `UpcomingList`) | Calendar (D-93): date values of all collections in a range from `record_value`, own events as a collection, month, week and list views, the calendar as a collection view (DB-21), moving by dragging and Alt+arrow |
 | `notiz-core/src/backlinks.rs`, `features/links/Backlinks.tsx`, `features/editor/linkMention.ts` | Backlinks and mentions below every page from the link index; “link” writes into the other page's document (D-89) |
@@ -413,6 +433,7 @@ al-turing/
 | `notiz-core/src/collection/summary.rs`, command `summarize_column`, `features/collections/` (`calculations.ts`, `CalculationRow.tsx`, `useColumnSummaries.ts`) | Column totals (DB-30, D-135): one query per column over the whole view (filters apply, the trash does not) on the projections |
 | `features/editor/PageCover.tsx`, `usePictureUrl.ts`, `features/workspace/tree.ts` (`setCover`), `notiz-core/src/collection.rs` (`set_cover`), migration 0016 | Cover images (ED-35, D-135): a band above the page with crop, dragging and a slider; pages keep it in the tree (`cover`, `coverY`), records in their `record` map through the core |
 | `features/collections/` (`ListView.tsx`, `GalleryView.tsx`, `CardValue.tsx`, `TableGroupRows.tsx`), `notiz-core/src/crdt_text.rs` (`first_image`), `indexer.rs`, migration 0015 | List and gallery (DB-20, DB-22, D-135): the gallery in pages of 60 cards; a card's image is the first stored image of the content, kept by the indexer as a hash in `record.preview` |
+| `notiz-core/src/collection/links.rs`, `collection/values.rs` (`valueLinks`), migration 0017, `features/collections/` (`RelationPicker.tsx`, `relationTargets.ts`, `twoWay.ts`, `CardValue.tsx`) | Relations between records (DB-15, D-145): links only in the owning record's document, projection `record_link` for both directions, rows carry the linked records with title; filters on them; writing from the interface keeps links to records it cannot show; the reverse property of a two-way relation writes into the owning records' documents in one transaction; copies keep their links (`copy_records_into`, `copyCollection.ts`), exports write titles |
 | `features/editor/CalloutBlock.tsx`, `core/ydoc/pageFormat.ts` (`CALLOUT_KINDS`), `notiz-core/src/export/markdown.rs`, `import/markdown.rs` | Callouts (ED-09, D-134): block `callout` with its kind and child blocks; Markdown alerts `> [!WARNING]` in export and import |
 | `features/workspace/schedules.ts`, `features/templates/schedule.ts`, `scheduleRunner.ts`, `ScheduleDialog.tsx`, `app/ScheduleRunner.tsx` | Scheduled creation (TPL-04, D-112): schedules per template in the workspace document, due and missed dates, creating pages and records at start, after changes and when the day changes |
 | `src-tauri/src/external.rs` | Allowed link schemes, navigation lock of the webview |
@@ -421,15 +442,17 @@ al-turing/
 | `features/search/GlobalSearch.tsx`, `charRanges.ts`, `searchInput.ts`, `editor/findInPage.ts` | Global search (Shift+Cmd/Ctrl+F): results from Rust, jump to the match in the page (D-52); `searchInput.ts` reads phrases, `-` and `title:` by the same rules as the core (D-137) |
 | `features/editor/FindBar.tsx`, `findPlugin.ts`, `findKeys.ts` | Find in page (Cmd/Ctrl+F): matches as decorations, next and previous, collapsed blocks opened (D-53) |
 | `notiz-core/src/search.rs` | Search queries: safe FTS5, prefix while typing, `-word` excludes, `title:` searches titles only (D-137), titles before content, trash excluded, path, excerpt with marks (D-50) |
-| `notiz-core/src/search_filter.rs`, `features/search/SearchFilters.tsx`, `searchFilter.ts` | Search filters (D-137): below a page, kind, range of modification or creation |
+| `notiz-core/src/search_filter.rs`, `features/search/SearchFilters.tsx`, `searchFilter.ts`, `features/workspace/searchChoice.ts` | Search filters (D-137): below a page, kind, range of modification or creation; a tag (D-144) |
+| `features/workspace/savedSearches.ts`, `features/search/SaveSearchForm.tsx`, `GlobalSearch.tsx` (`runSavedSearch`), `features/sidebar/SavedSearches.tsx`, `features/search/CommandPalette.tsx` | Saved searches (SR-12, D-148): input and filters under a name in the workspace document; saved from the search dialog, run from the sidebar, the empty search dialog and the command palette; renaming and deleting (a flag) from the sidebar; a place that is gone counts as everywhere |
 | `notiz-core/src/versioner.rs`, `snapshot.rs` | Versions: automatic after a 5-minute pause, at least every 30 minutes, when leaving and quitting; named; “before restore” (D-55) |
 | `features/history/VersionHistory.tsx`, `restore.ts`, `editor/VersionPreview.tsx` | Version dialog, restoring as a new change, read-only preview (D-55) |
 | `features/history/compare.ts`, `CompareView.tsx`, `blockRestore.ts` | Comparing two states block by block (matched by block IDs, word differences), restoring single blocks (D-62) |
 | `notiz-core/src/export.rs`, `export/content.rs` | Lossless export as a deterministic ZIP and import into an empty workspace, all or nothing (D-56) |
 | `notiz-core/src/export/markdown.rs`, `export/files.rs` | Markdown export: folders follow the tree, readable file names, relative page links, images as files (D-57) |
-| `notiz-core/src/settings.rs`, `location.rs`, `relocate.rs` | Device settings, detection of risky locations, moving a closed workspace with verification (D-58) |
+| `notiz-core/src/export/html.rs`, `export/site.rs`, `features/settings/dataActions.tsx` | HTML export (IO-13, D-147): the layout of the Markdown export (`files::plan`) as a site with `index.html`, the path and sub-pages on every page, collections as tables; content escaped, only harmless links, no scripts |
+| `notiz-core/src/settings.rs`, `location.rs`, `relocate.rs` | Device settings, reading a chosen preferences file such as the keyboard shortcuts (D-149), detection of risky locations, moving a closed workspace with verification (D-58) |
 | `src-tauri/src/commands/storage.rs` | Commands for the data location and backups, automatic backups on a timer, second location (D-58) |
-| `features/settings/SettingsDialog.tsx` and its sections | The settings dialog (Cmd/Ctrl+,) with categories on the left (D-134) |
+| `features/settings/SettingsDialog.tsx` and its sections | The settings dialog (Cmd/Ctrl+,) with categories on the left (D-134); Escape in a dialog opened from it closes only that one (`ui/useEscapeInTopDialog.ts`) |
 | `src-tauri/src/commands/workspaces.rs`, `features/settings/WorkspaceSwitcher.tsx`, `switching.ts`, `useWelcome.ts`, `app/WelcomeView.tsx` | Several workspaces (create, open, switch) and the welcome view at first start (D-59) |
 | `notiz-core/src/profile.rs`, `src-tauri/src/commands/profiles.rs`, `features/settings/profiles.ts`, `ProfileDialog.tsx`, `ProfilesSection.tsx` | Profiles (D-136): the people of a device with name, picture and their own workspaces in the device settings |
 | `core/startup.ts` | Start-up measurements (OFF-14), read by the `startup` self-test (D-59) |

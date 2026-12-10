@@ -268,6 +268,7 @@ mod tests {
             "record_template",
             "record_value",
             "record_item",
+            "record_link",
             "view_position",
         ] {
             let count: i64 = conn

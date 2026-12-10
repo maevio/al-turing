@@ -1,0 +1,21 @@
+/* The band above an archived page: quiet, since nothing is wrong with the page. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bw-space-sm);
+  padding: var(--bw-space-xs) var(--bw-space-sm);
+  border-radius: var(--bw-radius-sm);
+  background: var(--bw-hover);
+}
+
+.barIcon {
+  flex-shrink: 0;
+  color: var(--bw-text-muted);
+}
+
+.barText {
+  flex: 1;
+  min-width: 12rem;
+  font-size: var(--bw-font-size-small);
+}

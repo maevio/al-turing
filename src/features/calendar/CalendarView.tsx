@@ -23,6 +23,7 @@ import {
   type CalendarEvent,
   type CalendarMode,
   fromExternal,
+  outsideArchive,
   sourceKey,
   startOfDay,
   toEvent,
@@ -62,7 +63,11 @@ export function CalendarView({ active }: { active: boolean }) {
   const section = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<CalendarMode>(() => readStored(MODE_KEY, "month", isMode));
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
-  const [items, setItems] = useState<CalendarEvent[]>([]);
+  const [loaded, setItems] = useState<CalendarEvent[]>([]);
+  const items = useMemo(
+    () => outsideArchive(loaded, workspace.archiveOwners),
+    [loaded, workspace.archiveOwners],
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const [hidden, setHidden] = useHiddenCalendars();
   const [newDay, setNewDay] = useState<Date | null>(null);

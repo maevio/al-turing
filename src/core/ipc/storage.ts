@@ -52,6 +52,34 @@ export function exportMarkdown(options: {
   return invoke<ExportResult | null>("export_markdown", options);
 }
 
+/**
+ * HTML export (IO-13, D-147) of everything or of one page with its sub-pages, laid out like the
+ * Markdown export with an overview `index.html`; null if cancelled.
+ */
+export function exportHtml(options: {
+  suggestedName: string;
+  /** Only this page and its sub-pages; null for everything. */
+  root: string | null;
+  /** File name and title for pages without a title, in the UI language. */
+  untitled: string;
+  /** Folder for images and files, in the UI language. */
+  attachmentsFolder: string;
+  /** The title column of a collection's table, in the UI language. */
+  collectionHeaders: CsvHeaders;
+  /** Added to the tag of a ticked-off marker, in the UI language. */
+  doneTag: string;
+  /** Language of the pages (`<html lang>`). */
+  language: string;
+  /** Heading of the overview: the workspace's name, or the exported page's title. */
+  title: string;
+  /** The link back to the overview, in the UI language. */
+  overview: string;
+  /** The heading above the pages below a page, in the UI language. */
+  subpages: string;
+}): Promise<ExportResult | null> {
+  return invoke<ExportResult | null>("export_html", { options });
+}
+
 /** Imports an export the user picks into this workspace, which must have no pages yet. */
 export function importWorkspace(): Promise<ImportResult | null> {
   return invoke<ImportResult | null>("import_workspace");

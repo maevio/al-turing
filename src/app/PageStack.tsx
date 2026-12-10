@@ -2,11 +2,12 @@
 // session finds its undo history intact (BH-UR-06): editor, document and undo manager stay alive.
 // Only the visible page reacts to global keys, scrolling and focus requests.
 import { lazy, useRef } from "react";
+import { ArchivedBar } from "../features/archive/ArchivedBar";
 import { CanvasView } from "../features/canvas";
 import { PageView } from "../features/editor/PageView";
 import { useWelcome } from "../features/settings/useWelcome";
 import { TemplateBar } from "../features/templates/TemplateBar";
-import { findPage } from "../features/workspace/tree";
+import type { PageRecord } from "../features/workspace/tree";
 import {
   APP_VIEWS,
   CALCULATOR_VIEW,
@@ -15,6 +16,7 @@ import {
   HOME_VIEW,
   MAIL_VIEW,
   MARKERS_VIEW,
+  TAGS_VIEW,
   TEMPLATES_VIEW,
 } from "../features/workspace/views";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
@@ -45,11 +47,18 @@ const MailView = lazy(() =>
 const MarkersView = lazy(() =>
   import("../features/markers/MarkersView").then((m) => ({ default: m.MarkersView })),
 );
+const TagsView = lazy(() =>
+  import("../features/tags/TagsView").then((m) => ({ default: m.TagsView })),
+);
 const TemplatesView = lazy(() =>
   import("../features/templates/TemplatesView").then((m) => ({ default: m.TemplatesView })),
 );
 
 const DEFAULT_KEPT_PAGES = 8;
+
+/** The band above a template or an archived page; nothing above other pages. */
+const bannerOf = (page: PageRecord) =>
+  page.template ? <TemplateBar page={page} /> : <ArchivedBar pageId={page.id} />;
 
 /** How many pages stay mounted; "ui.keepPages" in localStorage overrides it (tests use 1). */
 function keptPages(): number {
@@ -88,7 +97,10 @@ export function PageStack() {
 
   const pages = ids.map((id) => ({
     id,
-    page: findPage(workspace.roots, id) ?? templates.get(id) ?? null,
+    // Archived pages open too (NAV-27): links still lead to them.
+    page: workspace.visibleIds.has(id)
+      ? (workspace.pages.get(id) ?? null)
+      : (templates.get(id) ?? null),
   }));
   const showsPage = selectedId !== null && ids.includes(selectedId);
   return (
@@ -102,6 +114,8 @@ export function PageStack() {
               <HomeView />
             ) : id === MARKERS_VIEW ? (
               <MarkersView active={id === selectedId} />
+            ) : id === TAGS_VIEW ? (
+              <TagsView active={id === selectedId} />
             ) : id === ENIGMA_VIEW ? (
               <EnigmaView active={id === selectedId} />
             ) : id === TEMPLATES_VIEW ? (
@@ -113,19 +127,15 @@ export function PageStack() {
             ) : !page ? (
               <RecordPage recordId={id} active={id === selectedId} />
             ) : page.kind === "database" ? (
-              <CollectionView page={page} active={id === selectedId} />
+              <CollectionView
+                page={page}
+                active={id === selectedId}
+                banner={<ArchivedBar pageId={page.id} />}
+              />
             ) : page.kind === "canvas" ? (
-              <CanvasView
-                page={page}
-                active={id === selectedId}
-                banner={page.template ? <TemplateBar page={page} /> : null}
-              />
+              <CanvasView page={page} active={id === selectedId} banner={bannerOf(page)} />
             ) : (
-              <PageView
-                page={page}
-                active={id === selectedId}
-                banner={page.template ? <TemplateBar page={page} /> : null}
-              />
+              <PageView page={page} active={id === selectedId} banner={bannerOf(page)} />
             )}
           </ViewBoundary>
         </div>

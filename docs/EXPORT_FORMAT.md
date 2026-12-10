@@ -72,7 +72,7 @@ alphabetically, line ending `\n`. The export date therefore appears only in the 
 | `pages[].fields` | All fields of the page as stored in the page tree: `title`, `parentId` (`null` = top level), `sortKey` (order among siblings, bytewise comparison), `icon`, `kind` (`flow`), `createdAt`, `updatedAt`, `trashedAt` (`null` = not in the trash). Unknown fields are carried along unchanged. |
 | `pages[].docKind`, `content` | Kind and path of the content; both `null` if the page never had content. Version 1 only knows `page` (flow pages). |
 | `attachments[]` | Every stored attachment: hash, size in bytes, media type, original file name, creation time. |
-| `workspaceMaps` | From version 4: the other maps of the workspace document under their names, in the format of `maps` (below), for example `markerDefs` with the paragraph markers (D-99). Missing if there are none. |
+| `workspaceMaps` | From version 4: the other maps of the workspace document under their names, in the format of `maps` (below), for example `markerDefs` with the paragraph markers (D-99), `tagDefs` and `pageTags` with the page tags (D-144), `savedSearches` with the saved searches (D-148). Missing if there are none. |
 
 Points in time are milliseconds since 1970 (UTC).
 
@@ -137,11 +137,14 @@ Permanently deleted ones are missing.
 
 ```json
 { "id": "…", "maps": { "properties": { … }, "views": { … }, "meta": { … } } }
-{ "id": "…", "maps": { "record": { … }, "values": { … }, "valueItems": { … } }, "content": [ … ] }
+{ "id": "…", "maps": { "record": { … }, "values": { … }, "valueItems": { … }, "valueLinks": { … } }, "content": [ … ] }
 ```
 
 `maps` contains every map of the document under its name (meaning: [DATABASES.md](DATABASES.md) §3–4), `content` the
-blocks as for pages. A value in a map is either its plain JSON value or a shared structure:
+blocks as for pages. `valueLinks` holds the links of relations (`<propertyId>/<recordId>` → time of linking, D-145);
+since IDs are kept on import, links survive the round trip.
+
+A value in a map is either its plain JSON value or a shared structure:
 
 - `{ "$map": { … } }`: a nested map, for example a property with its options.
 - `{ "$text": [ { "insert": "bold", "attributes": { "bold": true } }, { "insert": " normal" } ] }`: formatted text.
@@ -208,9 +211,23 @@ Either everything is exported or one page with its subpages; pages in the trash 
 **File names:** the page title, readable and without IDs. Characters an operating system does not allow
 (`/ \ : * ? " < > |`) become `-`; dots and spaces at the start and end are dropped; at most 80 characters; Windows device
 names such as `CON` get an `_`. Equal names among siblings (also when they differ only in case) become `Name (2)`,
-`Name (3)` … in tree order. Pages without a title get the word for “untitled” in the interface language.
+`Name (3)` … in tree order; so do names whose folder would be a sibling's file (a page “Plan.md” beside “Plan”).
+Pages without a title get the word for “untitled” in the interface language.
 
-**Content:** the file starts with `# Title`, followed by the blocks:
+**Content:** the file starts with `# Title`, followed by the blocks. A page with tags (D-144) has YAML front matter
+above the title, every name in double quotes (`\` and `"` escaped), sorted by name; deleted tags stay out. The Markdown
+archive import reads it back ([IMPORT.md](IMPORT.md) §5). A collection's tags have no place in its CSV file:
+
+```markdown
+---
+tags:
+  - "Project"
+  - "Holiday"
+---
+
+# Title
+```
+
 
 | Block | Markdown |
 |---|---|
@@ -226,6 +243,7 @@ names such as `CON` get an `_`. Equal names among siblings (also when they diffe
 | Divider | `---` |
 | Image | `![caption](<attachments/photo.png>)` |
 | Bold, italic, strikethrough, code, underline | `**…**`, `*…*`, `~~…~~`, `` `…` ``, `<u>…</u>` |
+| Superscript, subscript | `<sup>…</sup>`, `<sub>…</sub>`; the Markdown import reads these and `<u>` back as formatting |
 | Link | `[text](<https://…>)` |
 | Page link | A relative link `[title](<../folder/page.md>)`; if it points to a page outside the export, only the title |
 
@@ -238,3 +256,43 @@ or a heading (they follow without indentation), the open/closed state of collaps
 
 A collection becomes `Collection.csv` (all properties, notation as above). Its records in use appear as pages in the
 folder `Collection/`, with the filled-in values as a list below the title.
+
+# HTML export (IO-13)
+
+For reading in a browser without the app, offline or on a web server (D-147); **not** lossless. Code:
+`crates/notiz-core/src/export/html.rs` (content) and `export/site.rs` (pages, overview, stylesheet); the layout comes
+from the Markdown export (`export/files.rs`). Tested in `crates/notiz-core/tests/html_export.rs`.
+
+**Structure:** the same ZIP layout and file names as the Markdown export, with `.html` instead of `.md` – also for a
+collection, whose page is a table of its records – and `index.html` at the top: the whole exported page tree, nested as
+in the sidebar (records are listed in their collection's table, not in the tree). A page called “index” becomes
+`index (2).html`. Attachments lie in the attachments folder under their original names.
+
+**Each page** is a complete HTML document: language of the interface, the page title as title, a small stylesheet in
+the page itself (light and dark from the system, system fonts, nothing loaded from elsewhere), a content security policy
+that forbids scripts, plug-ins, frames and forms, and no scripts. At the top a link to the overview and the path of the
+pages above; then the title, the tags, a record's values (`dl`), the content; at the end the sub-pages.
+
+| Block | HTML |
+|---|---|
+| Paragraph, line break inside it | `p`; a break as `br`; alignment and colours as `style` and classes `c-…`, `bg-…` |
+| Heading 1–3 | `h1` … `h3`; a collapsible one as `details` with the heading in `summary` |
+| Bullet, numbered and check list | `ul`, `ol` (with `start`), `ul class="checks"` with a disabled checkbox |
+| Collapsible item | `details class="toggle"`, closed |
+| Child blocks | Inside the list item, toggle or callout; below other blocks in `div class="children"` |
+| Quote, callout | `blockquote`; `aside class="callout callout-<kind>"` |
+| Code, formula | `pre` with `code class="language-…"`; a formula as its LaTeX source in `pre class="math"` |
+| Table | `table`; header rows and columns and `tableHeader` cells as `th`; merged cells with `colspan`, `rowspan` |
+| Divider | `hr` |
+| Image | `figure` with `img` (relative path into the attachments folder) and `figcaption` |
+| File | A link to the file in the attachments folder, its caption below |
+| Bold, italic, strikethrough, code, underline, superscript, subscript | `strong`, `em`, `s`, `code`, `u`, `sup`, `sub` |
+| Link | `a`, only to `http`, `https`, `mailto`, `tel` and relative addresses (not from the root, `/…` or `//…`); any other link stays text |
+| Page link | A relative link to the page's file; outside the export only the title |
+| Date, formula within text, marker | `time datetime="…"` showing the day as `YYYY-MM-DD` (the same in every language), `code class="math"`, `span class="tag"` |
+
+Every text and attribute is escaped. In links to files of the export, `%`, `#`, `?` and spaces are encoded.
+
+**Lost in this output:** the open/closed state of collapsible blocks, block IDs, the position of text on a canvas (a
+canvas comes out as its text and pictures, as in the Markdown export), drawn formulas.
+

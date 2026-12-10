@@ -3,6 +3,7 @@
 //! read. Then all of it lands in one transaction, below one new page of its own, whose content is the
 //! report. Undoing an import is putting that page into the trash, with everything below it.
 
+pub mod front_matter;
 pub mod markdown;
 pub mod markdown_archive;
 
@@ -18,6 +19,7 @@ use crate::collection::{self, csv};
 use crate::error::CoreError;
 use crate::export::{self, Node, PageEntry, Run};
 use crate::sort_key;
+use crate::tags;
 use crate::update_log::{self, DocKind};
 
 /// Field in the page tree that marks the page an import landed below.
@@ -94,6 +96,8 @@ struct ImportedPage {
     nodes: Vec<Node>,
     /// A table instead of blocks.
     table: Option<ImportedTable>,
+    /// Names of the page's tags (D-144).
+    tags: Vec<String>,
 }
 
 struct ImportedTable {
@@ -145,6 +149,7 @@ impl<'a> Importer<'a> {
             title: title.to_owned(),
             nodes,
             table: None,
+            tags: Vec::new(),
         });
         id
     }
@@ -152,6 +157,14 @@ impl<'a> Importer<'a> {
     fn page_mut(&mut self, id: &str) -> Option<&mut ImportedPage> {
         let at = *self.positions.get(id)?;
         self.pages.get_mut(at)
+    }
+
+    /// Gives a page added before its tags, by name (D-144): a tag of the same name is used, otherwise
+    /// one is made.
+    pub fn set_tags(&mut self, id: &str, names: Vec<String>) {
+        if let Some(page) = self.page_mut(id) {
+            page.tags = names;
+        }
     }
 
     /// Replaces the content of a page added before: links can only be written once their targets exist.
@@ -375,6 +388,7 @@ struct PreparedPage {
     parent: Option<String>,
     title: String,
     content: PreparedContent,
+    tags: Vec<String>,
 }
 
 /// What a finished reading leaves to store, ready to be written: the work is done before the writer
@@ -409,6 +423,7 @@ impl Importer<'_> {
                 parent: page.parent,
                 title: page.title,
                 content,
+                tags: page.tags,
             });
         }
         Ok(Imported {
@@ -525,8 +540,17 @@ pub(crate) fn store(
     );
     update_log::create_doc(&tx, &root_id, DocKind::Page)?;
     update_log::append_in(&tx, &root_id, &[export::content_update(&report)?], device)?;
-    let update = export::pages_update(&tree, &entries)?;
-    update_log::append_in(&tx, tree_id, &[update], device)?;
+    let mut updates = vec![export::pages_update(&tree, &entries)?];
+    let tagged: Vec<(&str, &[String])> = imported
+        .pages
+        .iter()
+        .filter(|page| !page.tags.is_empty())
+        .map(|page| (page.id.as_str(), page.tags.as_slice()))
+        .collect();
+    if !tagged.is_empty() {
+        updates.push(tags::tag_pages_update(&tree, &tagged, now)?);
+    }
+    update_log::append_in(&tx, tree_id, &updates, device)?;
     tx.commit()?;
     Ok(Stored {
         result: ImportResult {

@@ -364,12 +364,10 @@
 
 .shortcutKeys {
   display: inline-flex;
-  flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: baseline;
   gap: var(--bw-space-xs);
-  max-width: 50%;
 }
 
 .kbd {
@@ -382,4 +380,43 @@
   font-size: var(--bw-font-size-small);
   text-align: center;
   white-space: nowrap;
+}
+
+/* Changing a shortcut (D-149): the keys and a column for the pencil, kept free where a shortcut
+   cannot be changed, so all keys line up. */
+.shortcutChange {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bw-space-xs);
+  max-width: 50%;
+}
+
+.shortcutEdit {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 1.75rem;
+}
+
+.recorder {
+  font-family: inherit;
+  text-align: center;
+  cursor: default;
+}
+
+.shortcutMessage {
+  min-height: 2.6em;
+  color: var(--bw-text);
+  font-size: var(--bw-font-size-small);
+}
+
+.shortcutMessage[data-problem] {
+  color: var(--bw-danger);
+}
+
+.fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bw-space-xs);
 }

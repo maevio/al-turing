@@ -9,7 +9,7 @@ use crate::collection;
 use crate::db;
 use crate::error::CoreError;
 use crate::export::{
-    self, ArchiveReader, ExportReport, ImportReport, MarkdownOptions, MarkdownReport,
+    self, ArchiveReader, ExportReport, HtmlOptions, ImportReport, MarkdownOptions, MarkdownReport,
 };
 use crate::import::{
     self, ImportControl, ImportLabels, ImportOutcome, ImportPhase, ImportProgress, ImportSource,
@@ -92,6 +92,22 @@ impl Workspace {
         options: &MarkdownOptions,
     ) -> Result<MarkdownReport, CoreError> {
         export::write_markdown(
+            &self.dir.join(DATABASE_FILE),
+            &self.attachments,
+            &self.workspace_doc_id,
+            target,
+            options,
+        )
+    }
+
+    /// HTML export of the whole workspace or one page with its sub-pages (IO-13, D-147), as a ZIP
+    /// laid out like the Markdown export, with an overview `index.html` at the top.
+    pub fn export_html(
+        &self,
+        target: &Path,
+        options: &HtmlOptions,
+    ) -> Result<MarkdownReport, CoreError> {
+        export::write_html(
             &self.dir.join(DATABASE_FILE),
             &self.attachments,
             &self.workspace_doc_id,

@@ -31,9 +31,9 @@ know the editor; only `src/features/editor/documentImport.ts` turns their output
 | `.docx` | mammoth (`docx.ts`) | Headings from paragraph styles, lists, tables, links, footnotes, images |
 | `.html`, `.htm`, `.xhtml` | `cleanHtml.ts` | §4; images as `data:` addresses are stored, web addresses stay as they are |
 | `.mht`, `.mhtml` | `mht.ts` (MIME, RFC 2557) | Images from the archive by `Content-Location` or `Content-ID` |
-| `.md`, `.markdown` | The editor's Markdown reader | Images beside the file are missing (no folder): their path stays as text; whole folders go through the Markdown archive import |
+| `.md`, `.markdown` | The editor's Markdown reader | Images beside the file are missing (no folder): their path stays as text; whole folders go through the Markdown archive import. YAML front matter (`frontMatter.ts`): its tags become tags, its other fields a code block at the start (§5) |
 | `.txt`, `.text` | `textToHtml` | Paragraphs at blank lines, single line breaks stay; UTF-8, otherwise Windows-1252 |
-| `.enex` | `enex.ts` | One page per note; tasks, images by MD5, other files as attachments, tags as the first line |
+| `.enex` | `enex.ts` | One page per note; tasks, images by MD5, other files as attachments, tags as page tags (§5) |
 
 Images and attachments go into the attachment store while reading (content-addressed, as when pasting). If the import is
 cancelled, they remain as unused attachments and, like all others, are offered for clean-up after 90 days (D-67). If a
@@ -83,8 +83,8 @@ and underlines from PDFs are not imported; tables without clear columns become p
 `cleanHtml.ts` reads foreign HTML with `DOMParser` into a document without a window – nothing runs or loads while doing
 so – and writes back only a fixed selection:
 - **Kept:** headings (h4–h6 become h3), paragraphs, lists with their start, task boxes, tables with merged cells, quotes,
-  code, horizontal rules, line breaks, bold, italic, underline, strikethrough, alignment (centre, right) – even when it is
-  given only as CSS.
+  code, horizontal rules, line breaks, bold, italic, underline, strikethrough, superscript, subscript, alignment
+  (centre, right) – even when it is given only as CSS.
 - **Dropped with their content:** `script`, `style`, `head`, forms and their fields, frames, embedded objects, SVG, media,
   office-specific tags (their text stays).
 - **Dropped without their content:** every attribute except those named, including event handlers and classes;
@@ -102,6 +102,14 @@ HTML from word processors is normalised first, exactly as when pasting (`editor/
   links to them.
 - **Through the import selection** (§6): one part becomes a new page; several parts go below a page marked `importRoot`
   with the report as its content. That page offers “Undo this import” (trash after a confirmation, D-83).
+- **Tags** (D-144): a part that becomes a page of its own (a new page or a subpage) gets its tags as page tags, in the
+  same step that creates the page; a tag of the same name is used, otherwise a grey one is made. A single part taken into
+  an open page keeps its tags as a first line (“Tags: …”), since that page has tags of its own.
+- **Front matter** of a Markdown file (`---` … `---` at its start): `tags:` as a list below it, a list in brackets or
+  names separated by commas. Fields other than the tags have no place on a page and stay visible as a YAML code block
+  at its start. A block that does not look like YAML (a paragraph between two rules) is no front matter. The Markdown
+  archive import reads it by the same rules (`notiz-core/src/import/front_matter.rs`); a row of a table has no tags, so
+  its front matter stays a code block in full.
 
 ## 6. Import selection for other programs
 

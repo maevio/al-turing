@@ -68,6 +68,23 @@ test("NAV-08 back and forward through opened pages, with buttons and shortcuts",
   await expect(forward).toBeDisabled();
 });
 
+test("NAV-08 the side buttons of a mouse go back and forward (D-146)", async ({ page }) => {
+  const side = (button: 3 | 4) =>
+    page.evaluate((pressed) => {
+      const init = { button: pressed, bubbles: true, cancelable: true };
+      document.body.dispatchEvent(new MouseEvent("mousedown", init));
+      return document.body.dispatchEvent(new MouseEvent("mouseup", init));
+    }, button);
+  for (const title of ["Alpha", "Beta"]) await newPage(page, title);
+  await expect(openTitle(page)).toHaveValue("Beta");
+
+  // Taken by the app: the webview does not go through its own history as well.
+  expect(await side(3)).toBe(false);
+  await expect(openTitle(page)).toHaveValue("Alpha");
+  await side(4);
+  await expect(openTitle(page)).toHaveValue("Beta");
+});
+
 test("NAV-08 pages in the trash are skipped", async ({ page }) => {
   for (const title of ["Alpha", "Beta", "Gamma"]) await newPage(page, title);
   const beta = tree(page).getByRole("treeitem", { name: "Beta" });

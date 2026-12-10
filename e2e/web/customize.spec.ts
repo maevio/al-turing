@@ -109,6 +109,24 @@ test("D-129 lets the desktop show through the sidebar on macOS", async ({ page }
   await expect(html).not.toHaveAttribute("data-translucent");
 });
 
+test("D-146 Windows draws its own scroll bars; elsewhere the app's thin ones show", async ({
+  page,
+}) => {
+  const scrollbars = () =>
+    page.evaluate(() => getComputedStyle(document.body).getPropertyValue("scrollbar-width"));
+  await page.goto("/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-platform", "windows");
+  expect(await scrollbars()).toBe("thin");
+
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "platform", { get: () => "Win32" }),
+  );
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-platform", "windows");
+  // Left alone, so the webview keeps the system's overlay scroll bars.
+  expect(await scrollbars()).toBe("auto");
+});
+
 test("D-129 keeps the frame opaque where the system cannot show through", async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "platform", { get: () => "Win32" }),

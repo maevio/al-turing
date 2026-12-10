@@ -2,18 +2,23 @@
 // top that is an area (M20-1) shows its tile and name in bold, and its menu changes or dissolves it.
 import { ActionIcon, Menu, TextInput } from "@mantine/core";
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
   Copy,
   CopyPlus,
   Ellipsis,
   EyeOff,
+  FileCode,
   FilePlus2,
   Files,
   FileText,
   LayoutGrid,
   LayoutTemplate,
   Link2,
+  Lock,
+  LockOpen,
+  Printer,
   Star,
   StarOff,
   TextCursor,
@@ -24,11 +29,14 @@ import { type DragEvent, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { wantsNewTab } from "../../ui/shortcuts";
 import { treeIndentPx, treeRowHeightPx, treeRowInsetPx } from "../../ui/tokens";
+import { useArchivePage } from "../archive/useArchivePage";
 import { copyLinkTo } from "../links/copyLink";
 import { areaOf } from "../workspace/areas";
 import { canDuplicate } from "../workspace/duplicate";
 import { PageIcon } from "../workspace/PageIcon";
+import { canPrint, requestPrint } from "../workspace/printRequest";
 import { useDuplicatePage } from "../workspace/useDuplicatePage";
+import { canProtect } from "../workspace/useProtection";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { AreaTile } from "./AreaTile";
 import { type DropZone, zoneFor } from "./dropTarget";
@@ -51,6 +59,7 @@ export interface TreeRowProps {
   /** Saves a copy of the page as a template; null where the page cannot be one (a collection). */
   onSaveAsTemplate: (() => void) | null;
   onExportMarkdown: () => void;
+  onExportHtml: () => void;
   dropZone: DropZone | null;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -67,6 +76,7 @@ export interface TreeRowProps {
 export function TreeRow(props: TreeRowProps) {
   const { t } = useI18n();
   const workspace = useWorkspace();
+  const archivePage = useArchivePage();
   const duplicate = useDuplicatePage();
   const { node } = props.row;
   const { page } = node;
@@ -229,7 +239,12 @@ export function TreeRow(props: TreeRowProps) {
           <Menu.Item leftSection={<CopyPlus size={14} />} onClick={props.onAddFromTemplate}>
             {t("templates.addSubpage")}
           </Menu.Item>
-          <Menu.Item leftSection={<TextCursor size={14} />} onClick={props.onStartRename}>
+          <Menu.Item
+            leftSection={<TextCursor size={14} />}
+            // A protected page keeps its title (ED-40).
+            disabled={page.readOnly}
+            onClick={props.onStartRename}
+          >
             {t("sidebar.rename")}
           </Menu.Item>
           {canDuplicate(node, false) && (
@@ -248,6 +263,14 @@ export function TreeRow(props: TreeRowProps) {
           <Menu.Item leftSection={<FileText size={14} />} onClick={props.onExportMarkdown}>
             {t("sidebar.exportMarkdown")}
           </Menu.Item>
+          <Menu.Item leftSection={<FileCode size={14} />} onClick={props.onExportHtml}>
+            {t("sidebar.exportHtml")}
+          </Menu.Item>
+          {canPrint(page) && (
+            <Menu.Item leftSection={<Printer size={14} />} onClick={() => requestPrint(page.id)}>
+              {t("print.page")}
+            </Menu.Item>
+          )}
           {props.onSaveAsTemplate && (
             <Menu.Item leftSection={<LayoutTemplate size={14} />} onClick={props.onSaveAsTemplate}>
               {t("templates.saveAs")}
@@ -259,6 +282,14 @@ export function TreeRow(props: TreeRowProps) {
           >
             {pinned ? t("sidebar.removeFavorite") : t("sidebar.addFavorite")}
           </Menu.Item>
+          {canProtect(page) && (
+            <Menu.Item
+              leftSection={page.readOnly ? <LockOpen size={14} /> : <Lock size={14} />}
+              onClick={() => workspace.setReadOnly(page.id, !page.readOnly)}
+            >
+              {page.readOnly ? t("readOnly.lift") : t("readOnly.protect")}
+            </Menu.Item>
+          )}
           {page.parentId === null && (
             <Menu.Item leftSection={<LayoutGrid size={14} />} onClick={props.onEditArea}>
               {area ? t("area.edit") : t("area.makeArea")}
@@ -280,6 +311,9 @@ export function TreeRow(props: TreeRowProps) {
               {t("area.dissolve")}
             </Menu.Item>
           )}
+          <Menu.Item leftSection={<Archive size={14} />} onClick={() => archivePage(page)}>
+            {t("archive.page")}
+          </Menu.Item>
           <Menu.Item
             leftSection={<Trash2 size={14} />}
             onClick={() => workspace.moveToTrash(page.id)}

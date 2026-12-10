@@ -60,3 +60,23 @@ permanently for your own user:
 
 Test data (`target/testdata`) and development data (`target/dev-data`) are not part of the repository; they are created
 locally (the test data generator in [TESTING.md](TESTING.md), or by starting the app).
+
+## 5. Look and behaviour (D-146)
+
+On Windows the app runs in WebView2, on macOS in the system's WebKit view; both lay out the app the same way. What
+differs comes from the system and is adjusted in a few places:
+
+- **Scroll bars:** the webview's thin overlay scroll bars in the Windows design (`scrollBarStyle` in
+  `src-tauri/tauri.windows.conf.json`; needs WebView2 125 or later, which the evergreen runtime has). The page styles
+  its own scroll bars only on macOS and Linux (`data-platform` on the root element, set by `public/color-scheme.js`).
+- **Font:** the variable Segoe UI on Windows 11, Segoe UI on Windows 10 (`src/ui/tokens.ts`).
+- **Window:** centred, never larger than the work area of the screen, hidden until the app has drawn, so it never
+  flashes white. `src-tauri/tauri.windows.conf.json` repeats the whole window entry, because a platform file replaces
+  lists instead of merging them: a change to the window in `tauri.conf.json` belongs there (and in
+  `tauri.macos.conf.json`) too.
+- **Browser behaviour:** reloading, the find bar, printing the whole window, saving the page and the webview's own
+  right-click menu are held back (`src/app/windowInput.ts`); text fields and selected text keep the system's menu.
+- **Printing:** the address and date that the print dialog adds as header and footer are switched off in the dialog
+  itself (headers and footers); the app cannot switch them off.
+
+Checked in the built app with checklist item 99 in [TESTING.md](TESTING.md).

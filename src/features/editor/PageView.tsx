@@ -7,10 +7,13 @@ import { ViewActions } from "../../ui/ViewActions";
 import { VersionHistory } from "../history/VersionHistory";
 import { ImportRootBar } from "../import/ImportRootBar";
 import { Backlinks } from "../links/Backlinks";
+import { PageTags } from "../tags/PageTags";
+import { TagButton } from "../tags/TagPicker";
 import { FavoriteButton } from "../workspace/FavoriteButton";
 import { PageTitle } from "../workspace/PageTitle";
 import type { PageRecord } from "../workspace/tree";
 import { usePageDocument } from "../workspace/usePageDocument";
+import { useProtection } from "../workspace/useProtection";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { useCover } from "./PageCover";
 import { OutlineButton, OutlinePanel, standsBeside, usePageOutline } from "./PageOutline";
@@ -37,13 +40,15 @@ interface PageBodyProps {
   header: (versions: ReactNode, focusBlocks: () => void) => ReactNode;
   /** The band with the page's cover (ED-35), above everything. */
   cover?: ReactNode;
+  /** A protected page (ED-40): its blocks can be read, searched and copied, not changed. */
+  locked?: boolean;
 }
 
 /**
  * The blocks of a page with their versions and outline, below a header of the caller's (a record has
  * its own). The text stays in the middle; the outline takes the margin to its right when there is room.
  */
-export function PageBody({ pageId, active, header, cover = null }: PageBodyProps) {
+export function PageBody({ pageId, active, header, cover = null, locked = false }: PageBodyProps) {
   const { t } = useI18n();
   const state = usePageDocument(pageId, active);
   const root = useRef<HTMLDivElement>(null);
@@ -81,6 +86,7 @@ export function PageBody({ pageId, active, header, cover = null }: PageBodyProps
               doc={state.doc}
               opened={historyOpen}
               onClose={() => setHistoryOpen(false)}
+              locked={locked}
               renderPreview={(versionState) => (
                 <Suspense fallback={<Loader size="sm" aria-label={t("editor.loading")} />}>
                   <VersionPreview state={versionState} />
@@ -100,7 +106,13 @@ export function PageBody({ pageId, active, header, cover = null }: PageBodyProps
           )}
           {state.kind === "ready" && (
             <Suspense fallback={<Loader size="sm" aria-label={t("editor.loading")} />}>
-              <PageContent key={pageId} doc={state.doc} pageId={pageId} active={active} />
+              <PageContent
+                key={pageId}
+                doc={state.doc}
+                pageId={pageId}
+                active={active}
+                locked={locked}
+              />
             </Suspense>
           )}
           {state.kind === "ready" && <Backlinks pageId={pageId} active={active} />}
@@ -121,22 +133,26 @@ interface PageViewProps {
 
 export function PageView({ page, active = true, banner = null }: PageViewProps) {
   const workspace = useWorkspace();
+  const protection = useProtection(page, active);
   // In the page tree: undo there takes a cover change back like any other change of the tree.
   const cover = useCover({
     cover: page.cover ?? null,
     save: (next) => workspace.setCover(page.id, next),
     onHistory: (action) => (action === "undo" ? workspace.undo() : workspace.redo()),
+    locked: protection.locked,
   });
   return (
     <PageBody
       pageId={page.id}
       active={active}
       cover={cover.band}
+      locked={protection.locked}
       header={(versions, focusBlocks) => (
         <>
           <div className={classes.header}>
             <PageTitle
               page={page}
+              readOnly={protection.locked}
               onEnter={() => {
                 // The editor's element first, so nothing typed meanwhile lands in the title; the
                 // request then puts the cursor in place (BH-FOC-01). A read view has no editor yet.
@@ -144,10 +160,13 @@ export function PageView({ page, active = true, banner = null }: PageViewProps) 
                 workspace.requestEditorFocus(page.id);
               }}
             />
+            <PageTags pageId={page.id} />
           </div>
           {/* What one does with the page as a whole stands in the bar above it (D-127). */}
           <ViewActions active={active}>
+            {protection.badge}
             <FavoriteButton pageId={page.id} />
+            <TagButton pageId={page.id} />
             {versions}
             {cover.add}
           </ViewActions>

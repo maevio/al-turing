@@ -8,6 +8,7 @@ import {
   fromExternal,
   monthGrid,
   onDay,
+  outsideArchive,
   placeTimed,
   shiftDate,
   step,
@@ -205,5 +206,22 @@ describe("calendar model (M19-2)", () => {
       fromExternal({ ...base, title: "Tag", start: "2026-11-10", end: "2026-11-10" })?.end,
     ).toEqual(new Date(2026, 10, 11));
     expect(fromExternal({ ...base, title: "Kaputt", start: "bald", end: "" })).toBeNull();
+  });
+
+  it("leaves out the events of collections in the archive, never those of calendar files", () => {
+    const base = toEvent(item({}));
+    if (!base) throw new Error("no event");
+    const archived = { ...base, key: "a", collectionId: "c-archived" };
+    const file = {
+      ...base,
+      key: "f",
+      collectionId: "c-archived",
+      external: { sourceId: "s", location: null },
+    };
+    const owners = new Map([["c-archived", "c-archived"]]);
+    expect(outsideArchive([base, archived, file], owners).map((event) => event.key)).toEqual([
+      base.key,
+      "f",
+    ]);
   });
 });

@@ -175,3 +175,49 @@ test("D-134 the preview of a version shows the page text as chosen", async ({ pa
   await expect(preview).toHaveCSS("font-size", "18px");
   expect(await fontOf(preview)).toContain("IBM Plex Mono");
 });
+
+/** Puts HTML into the page the way pasting from a browser or a word processor does. */
+async function pasteHtml(page: Page, html: string, text: string) {
+  await page.evaluate(
+    ([markup, plain]) => {
+      const transfer = new DataTransfer();
+      transfer.setData("text/html", markup);
+      transfer.setData("text/plain", plain);
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }),
+      );
+    },
+    [html, text] as const,
+  );
+}
+
+test("ED-19 superscript and subscript come from the formatting toolbar and from pasted HTML", async ({
+  page,
+}) => {
+  await newPage(page, "Formeln");
+  await page.keyboard.type("E = mc2");
+  await page.keyboard.press("Shift+ArrowLeft");
+  const toolbar = page.locator(".bn-formatting-toolbar");
+  const raise = toolbar.getByRole("button", { name: "Hochgestellt" });
+  const lower = toolbar.getByRole("button", { name: "Tiefgestellt" });
+  await raise.click();
+  await expect(editor(page).locator("sup")).toHaveText("2");
+  // Text is raised or lowered, never both: one style takes the place of the other.
+  await lower.click();
+  await expect(editor(page).locator("sup")).toHaveCount(0);
+  await expect(editor(page).locator("sub")).toHaveText("2");
+  await lower.click();
+  await expect(editor(page).locator("sub")).toHaveCount(0);
+  await expect(editor(page)).toContainText("E = mc2");
+
+  // Pasted text keeps both, written as elements or as CSS.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await pasteHtml(
+    page,
+    '<p>H<sub>2</sub>O und 10<span style="vertical-align: super">3</span></p>',
+    "H2O und 103",
+  );
+  await expect(editor(page).locator("sub")).toHaveText("2");
+  await expect(editor(page).locator("sup")).toHaveText("3");
+});

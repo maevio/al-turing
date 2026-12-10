@@ -1,5 +1,7 @@
 import { MantineProvider, MantineThemeProvider, PasswordInput } from "@mantine/core";
 import { type ReactNode, useMemo } from "react";
+import { ArchiveDialog } from "../features/archive/ArchiveDialog";
+import { PrintHost } from "../features/editor/print/PrintHost";
 import { TemplateContentProvider } from "../features/templates/TemplateContentProvider";
 import { WorkspaceProvider } from "../features/workspace/WorkspaceProvider";
 import { I18nProvider, useI18n } from "../i18n/I18nProvider";
@@ -9,6 +11,7 @@ import { useEditorText } from "../ui/editorText";
 import { cssVariablesResolver, themeFor } from "../ui/theme";
 import { AppearanceEffects } from "./AppearanceEffects";
 import { CloseGuard } from "./CloseGuard";
+import { DesktopWindow } from "./DesktopWindow";
 import { InterfaceZoom } from "./InterfaceZoom";
 import { Layout } from "./Layout";
 import { NativeUndoGuard } from "./NativeUndoGuard";
@@ -37,8 +40,12 @@ export function App({ language }: { language?: Language } = {}) {
               <Layout />
             </TemplateContentProvider>
             <CloseGuard />
+            <PrintHost />
+            <ArchiveDialog />
             <ScheduleRunner />
             <NativeUndoGuard />
+            {/* Last, so the window shows once everything before it has drawn (D-146). */}
+            <DesktopWindow />
           </WorkspaceWithName>
         </LocalizedDefaults>
       </I18nProvider>

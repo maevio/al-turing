@@ -157,6 +157,11 @@ test("a Markdown file keeps its structure; a picture beside it stays as its path
   page,
 }) => {
   const markdown = [
+    // Front matter (D-144): taken into an open page, its tags stay a line, its other fields text.
+    "---",
+    "title: Notiz",
+    "tags: [Reise, Rom]",
+    "---",
     "# Notiz",
     "",
     "Ein **wichtiger** Satz.",
@@ -174,6 +179,9 @@ test("a Markdown file keeps its structure; a picture beside it stays as its path
   await expect
     .poll(() => blocks(page))
     .toEqual([
+      "paragraph:Schlagwörter: Reise, Rom",
+      // The text of a code block comes after the names in its language menu.
+      expect.stringMatching(/^codeBlock:.*title: Notiz$/),
       "heading:Notiz",
       "paragraph:Ein wichtiger Satz.",
       "checkListItem:Erledigt",
@@ -208,14 +216,13 @@ test("a note export from the import chooser: one subpage per note, below a page 
   await expect(tree(page).getByRole("treeitem", { name: "Idee" })).toBeVisible();
 
   await tree(page).getByRole("treeitem", { name: "Einkauf" }).click();
+  // The tags of a note are the tags of its page (D-144).
+  await expect(page.getByRole("list", { name: "Tags der Seite" }).getByRole("listitem")).toHaveText(
+    ["Haushalt", ""],
+  );
   await expect
     .poll(() => blocks(page))
-    .toEqual([
-      "paragraph:Schlagwörter: Haushalt",
-      "checkListItem:Milch",
-      "checkListItem:Brot",
-      "image:",
-    ]);
+    .toEqual(["checkListItem:Milch", "checkListItem:Brot", "image:"]);
   await expect(editor(page).locator('input[type="checkbox"]').first()).toBeChecked();
   await expect(editor(page).locator('input[type="checkbox"]').nth(1)).not.toBeChecked();
 

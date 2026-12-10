@@ -12,6 +12,31 @@ use crate::calendar_sources::CalendarSource;
 use crate::error::CoreError;
 use crate::profile::Profile;
 
+/// The largest preferences file the app reads (D-149): a file of keyboard shortcuts is a few
+/// kilobytes, so anything far larger is not one.
+pub const MAX_PREFERENCES_FILE: u64 = 1024 * 1024;
+
+/// Reads a preferences file the user chose, e.g. their keyboard shortcuts (D-149), as text. The
+/// interface checks what it holds; here only that it is a small text file.
+pub fn read_preferences_file(path: &Path) -> Result<String, CoreError> {
+    use std::io::Read;
+
+    let file = std::fs::File::open(path)?;
+    let mut bytes = Vec::new();
+    // One byte more than allowed tells a file at the limit from a larger one.
+    file.take(MAX_PREFERENCES_FILE + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_PREFERENCES_FILE {
+        return Err(CoreError::Settings(format!(
+            "{} is larger than {} KiB",
+            path.display(),
+            MAX_PREFERENCES_FILE / 1024
+        )));
+    }
+    String::from_utf8(bytes)
+        .map_err(|_| CoreError::Settings(format!("{} is not a text file", path.display())))
+}
+
 /// Minutes between automatic backups the user can choose; the default is one hour (§5.1).
 pub const BACKUP_INTERVALS: [u32; 5] = [15, 30, 60, 240, 1440];
 const DEFAULT_INTERVAL: u32 = 60;
@@ -177,6 +202,33 @@ mod tests {
         assert_eq!(names, vec!["Privat neu", "Beruf"]);
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path).unwrap(), settings);
+    }
+
+    #[test]
+    fn preferences_files_are_read_as_small_text_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shortcuts.json");
+        std::fs::write(&path, "{\"format\": \"notiz-shortcuts\"}\n").unwrap();
+        assert_eq!(
+            read_preferences_file(&path).unwrap(),
+            "{\"format\": \"notiz-shortcuts\"}\n"
+        );
+
+        let limit = usize::try_from(MAX_PREFERENCES_FILE).unwrap();
+        std::fs::write(&path, vec![b' '; limit]).unwrap();
+        assert_eq!(read_preferences_file(&path).unwrap().len(), limit);
+        std::fs::write(&path, vec![b' '; limit + 1]).unwrap();
+        assert!(matches!(
+            read_preferences_file(&path),
+            Err(CoreError::Settings(_))
+        ));
+
+        std::fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(matches!(
+            read_preferences_file(&path),
+            Err(CoreError::Settings(_))
+        ));
+        assert!(read_preferences_file(&dir.path().join("missing.json")).is_err());
     }
 
     #[test]

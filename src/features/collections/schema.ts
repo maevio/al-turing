@@ -19,6 +19,15 @@ export const PROPERTY_TYPES = [
 ] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
+/**
+ * A relation (DB-15, D-145): links records of a target collection. It keeps its type, so it is not
+ * among the types a property changes between.
+ */
+export const RELATION = "relation";
+export type NewPropertyType = PropertyType | typeof RELATION;
+/** The types a new property can have. */
+export const NEW_PROPERTY_TYPES: readonly NewPropertyType[] = [...PROPERTY_TYPES, RELATION];
+
 /** The three fixed phases of a status (DB-08) in their order: not begun, under way, done. */
 export const PHASES = ["todo", "doing", "done"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -69,6 +78,12 @@ export interface PropertyConfig {
   /** Dates (DB-09): with a time of day, and as a range. */
   withTime: boolean;
   range: boolean;
+  /** Relations (DB-15): the collection whose records it lists. */
+  target: string | null;
+  /** On the owning property of a two-way relation: the property that shows it in the target. */
+  reverse: string | null;
+  /** On that property in the target: the owning property it shows from the other side. */
+  reverseOf: string | null;
 }
 
 export interface Property {
@@ -133,6 +148,10 @@ function readConfig(entry: Y.Map<unknown>): PropertyConfig {
   const get = (key: string) => (config instanceof Y.Map ? config.get(key) : undefined);
   const style = get("numberStyle");
   const decimals = get("decimals");
+  const id = (key: string) => {
+    const value = get(key);
+    return typeof value === "string" && value !== "" ? value : null;
+  };
   return {
     numberStyle: (NUMBER_STYLES as readonly unknown[]).includes(style)
       ? (style as NumberStyle)
@@ -141,6 +160,9 @@ function readConfig(entry: Y.Map<unknown>): PropertyConfig {
     bar: get("bar") === true,
     withTime: get("withTime") === true,
     range: get("range") === true,
+    target: id("target"),
+    reverse: id("reverse"),
+    reverseOf: id("reverseOf"),
   };
 }
 
@@ -174,7 +196,7 @@ function entryOf(doc: Y.Doc, id: string): Y.Map<unknown> {
 export function addProperty(
   doc: Y.Doc,
   name: string,
-  type: PropertyType,
+  type: NewPropertyType,
   options: NewOption[] = [],
 ): string {
   const id = crypto.randomUUID();
@@ -191,6 +213,35 @@ export function addProperty(
     entry.set("deletedAt", null);
     propertiesMap(doc).set(id, entry);
     for (const option of options) addOption(doc, id, option.name, option.phase, option.color);
+  });
+  return id;
+}
+
+/** Adds a relation to the records of `target` at the end; returns its id. */
+export function addRelation(doc: Y.Doc, name: string, target: string): string {
+  let id = "";
+  doc.transact(() => {
+    id = addProperty(doc, name, RELATION);
+    setPropertyConfig(doc, id, "target", target);
+  });
+  return id;
+}
+
+/**
+ * Adds the reverse property of a two-way relation (D-145): it lists the records of `owningCollection`
+ * that link a record through `ownerId`, and is written from either side. Returns its id.
+ */
+export function addReverseRelation(
+  doc: Y.Doc,
+  name: string,
+  owningCollection: string,
+  ownerId: string,
+): string {
+  let id = "";
+  doc.transact(() => {
+    id = addProperty(doc, name, RELATION);
+    setPropertyConfig(doc, id, "target", owningCollection);
+    setPropertyConfig(doc, id, "reverseOf", ownerId);
   });
   return id;
 }

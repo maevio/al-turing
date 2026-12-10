@@ -14,6 +14,7 @@ import {
   insertCopies,
   planDuplicate,
 } from "./duplicate";
+import { assignedMap, pageTagIds, tagDefs, tagPageByName } from "./tags";
 import {
   allPages,
   buildTree,
@@ -24,6 +25,7 @@ import {
   setArea,
   setCover,
   setIcon,
+  setReadOnly,
   type TreeNode,
   trashPage,
 } from "./tree";
@@ -113,6 +115,7 @@ describe("putting a duplicate into the tree (NAV-14)", () => {
     setIcon(doc, "aufgaben", "check", 1);
     const cover = { url: `attachment:${"ab".repeat(32)}`, y: 30 };
     setCover(doc, "projekt", cover, 1);
+    setReadOnly(doc, "projekt", true);
     const undo = new Y.UndoManager(doc.getMap("pages"));
     const copyId = insertCopies(doc, planOf(doc, "projekt", true), COPIES, "Projekt (Kopie)", 5);
     expect(copyId).toBe("projekt-2");
@@ -128,8 +131,9 @@ describe("putting a duplicate into the tree (NAV-14)", () => {
     expect(pages.get("aufgaben-2")?.cover).toBeNull();
     expect(pages.get("termine-2")?.kind).toBe("canvas");
     expect(pages.get("projekt-2")?.createdAt).toBe(5);
-    // A copy is no favorite, and the page in the trash did not come along.
+    // A copy is no favorite and starts unprotected (ED-40); the page in the trash did not come along.
     expect(pages.get("projekt-2")?.favoriteKey ?? null).toBeNull();
+    expect(pages.get("projekt-2")?.readOnly).toBe(false);
     expect(pages.size).toBe(11);
 
     undo.undo();
@@ -137,6 +141,24 @@ describe("putting a duplicate into the tree (NAV-14)", () => {
       ["Projekt", copied],
       ["Archiv", ["Tabelle"]],
     ]);
+  });
+
+  it("gives the copies the tags of their originals, as part of the same step (D-144)", () => {
+    const doc = sample();
+    tagPageByName(doc, "projekt", "Wichtig", 1);
+    tagPageByName(doc, "aufgaben", "Arbeit", 1);
+    const undo = new Y.UndoManager([doc.getMap("pages"), assignedMap(doc)]);
+    insertCopies(doc, planOf(doc, "projekt", true), COPIES, "Projekt (Kopie)", 5);
+    const names = (id: string) =>
+      (pageTagIds(doc).get(id) ?? []).map(
+        (tagId) => tagDefs(doc).find((def) => def.id === tagId)?.name,
+      );
+    expect(names("projekt-2")).toEqual(["Wichtig"]);
+    expect(names("aufgaben-2")).toEqual(["Arbeit"]);
+    expect(names("projekt")).toEqual(["Wichtig"]);
+    undo.undo();
+    expect(pageTagIds(doc).has("projekt-2")).toBe(false);
+    expect(names("projekt")).toEqual(["Wichtig"]);
   });
 
   it("makes the copy of an area an area beside it", () => {

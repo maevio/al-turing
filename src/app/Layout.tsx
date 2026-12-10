@@ -3,7 +3,6 @@
 // the path, the actions of the open view), the tabs when there are several, the view itself, and
 // the status bar with the save state (M3-8), the version and the design (D-114).
 import { ActionIcon, Tooltip } from "@mantine/core";
-import { useHotkeys } from "@mantine/hooks";
 import { PanelLeft } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useState } from "react";
 import { ImportStatus } from "../features/import/ImportStatus";
@@ -18,9 +17,10 @@ import {
 } from "../features/sidebar/sidebarLayout";
 import { useI18n } from "../i18n/I18nProvider";
 import { NoticeHost } from "../ui/NoticeHost";
-import { hotkeys, mainShortcut } from "../ui/shortcutCatalog";
+import { hotkeys, mainShortcut } from "../ui/shortcutBindings";
 import { sidebarWidthPx } from "../ui/tokens";
 import { useShortcutText } from "../ui/useShortcutText";
+import { useWindowShortcuts } from "../ui/useWindowShortcuts";
 import { ViewActionsProvider, ViewActionsSlot } from "../ui/ViewActions";
 import { Breadcrumb } from "./Breadcrumb";
 import { HistoryButtons } from "./HistoryButtons";
@@ -43,7 +43,7 @@ export function Layout() {
   const keyText = useShortcutText();
   const [resizing, setResizing] = useState(false);
   // Works everywhere, also while typing in the editor (like KB-01).
-  useHotkeys(hotkeys("sidebar", toggleSidebar), [], true);
+  useWindowShortcuts(hotkeys("sidebar", toggleSidebar));
 
   const dragTo = (event: PointerEvent<HTMLDivElement>) => {
     if (resizing) setSidebarWidth(event.clientX);
@@ -96,7 +96,7 @@ export function Layout() {
           <OutsideChangeBanner />
           <StartupNoticeBanner />
           <header className={classes.topBar}>
-            <Tooltip label={`${toggleLabel} (${toggleKeys})`}>
+            <Tooltip label={toggleKeys ? `${toggleLabel} (${toggleKeys})` : toggleLabel}>
               <ActionIcon
                 variant="subtle"
                 color="gray"

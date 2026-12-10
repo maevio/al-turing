@@ -147,7 +147,11 @@ fn list_page(hash: &str, file_hash: &str) -> Vec<Node> {
                     ("x `y`", json!({ "code": {} })),
                     (", ", none.clone()),
                     ("unter", json!({ "underline": {} })),
-                    (" und ", none.clone()),
+                    (", x", none.clone()),
+                    ("2", json!({ "superscript": {} })),
+                    (", H", none.clone()),
+                    ("2", json!({ "subscript": {} })),
+                    ("O und ", none.clone()),
                     (
                         "Link",
                         json!({ "link": { "href": "https://example.org/a b" } }),

@@ -29,10 +29,13 @@ use crate::update_log::{self, DocKind};
 
 mod content;
 mod files;
+mod html;
 mod maps;
 mod markdown;
+mod site;
 
 pub use files::{MarkdownOptions, MarkdownReport, file_name, write_markdown};
+pub use site::{HtmlOptions, write_html};
 
 pub use content::{Node, Run};
 

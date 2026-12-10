@@ -12,7 +12,7 @@ import { momentFormatter, useDateFormats } from "../../ui/dateFormat";
 import { tableRowHeightPx } from "../../ui/tokens";
 import { useWeekStart } from "../../ui/weekStart";
 import type { ActionHistory } from "./actionHistory";
-import { CardValue } from "./CardValue";
+import { CardValue, cardValueOf } from "./CardValue";
 import classes from "./collections.module.css";
 import { groupProperty } from "./GroupPanel";
 import { groupsOf, type RecordGroup } from "./groups";
@@ -81,13 +81,19 @@ function ListLine({
       return [{ field, name, shown: <span>{formatTime(ms)}</span> }];
     }
     const property = columns.find((column) => column.id === field);
-    const value = row.values[field];
+    const value = property && cardValueOf(row, property);
     if (!property || !value) return [];
     // A box that is not ticked says nothing in a short line; a ticked one says what it stands for.
     if (value.t === "checkbox") {
       return value.v ? [{ field, name: property.name, shown: <span>✓ {property.name}</span> }] : [];
     }
-    return [{ field, name: property.name, shown: <CardValue property={property} value={value} /> }];
+    return [
+      {
+        field,
+        name: property.name,
+        shown: <CardValue property={property} value={value} links={row.links?.[field]} />,
+      },
+    ];
   });
   return (
     <li

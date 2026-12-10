@@ -11,7 +11,7 @@ import {
   ZOOM_STEPS,
   zoomPercent,
 } from "../../ui/interfaceZoom";
-import { mainShortcut } from "../../ui/shortcutCatalog";
+import { mainShortcut } from "../../ui/shortcutBindings";
 import { useShortcutText } from "../../ui/useShortcutText";
 import classes from "./settings.module.css";
 

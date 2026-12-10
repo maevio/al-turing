@@ -5,7 +5,7 @@ import { SegmentedControl, Stack, Text, useMantineColorScheme } from "@mantine/c
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
-import { mainShortcut } from "../../ui/shortcutCatalog";
+import { mainShortcut } from "../../ui/shortcutBindings";
 import { useShortcutText } from "../../ui/useShortcutText";
 import { AccentPicker } from "./AccentPicker";
 import classes from "./settings.module.css";
@@ -59,7 +59,7 @@ export function AppearanceSection() {
           ]}
         />
         <Text size="sm" className={classes.muted}>
-          {t("appearance.themeHint", { keys })}
+          {keys ? t("appearance.themeHint", { keys }) : t("appearance.themeHintButton")}
         </Text>
       </Stack>
       <AccentPicker />

@@ -26,7 +26,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { useWeekStart } from "../../ui/weekStart";
 import type { ActionHistory } from "./actionHistory";
 import { positionsForDrop } from "./boardMove";
-import { CardValue } from "./CardValue";
+import { CardValue, cardValueOf } from "./CardValue";
 import classes from "./collections.module.css";
 import { forBoard, groupName, groupsOf, NO_VALUE_GROUP } from "./groups";
 import { OptionChip } from "./OptionPicker";
@@ -103,7 +103,7 @@ function BoardCard({
   }, [editing]);
   const shown = properties
     .flatMap((property) => {
-      const value = row.values[property.id];
+      const value = cardValueOf(row, property);
       return value ? [{ property, value }] : [];
     })
     .slice(0, CARD_VALUES);
@@ -170,7 +170,7 @@ function BoardCard({
           <Text size="xs" className={classes.muted} span>
             {property.name}
           </Text>
-          <CardValue property={property} value={value} />
+          <CardValue property={property} value={value} links={row.links?.[property.id]} />
         </div>
       ))}
     </li>

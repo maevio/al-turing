@@ -4,9 +4,10 @@
 // and privacy, about. Opened from the sidebar or
 // with Cmd/Ctrl+, (the usual shortcut on every system).
 import { Loader, Modal, Stack, Tabs, Text } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getSettings, type SettingsView } from "../../core/ipc";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useEscapeInTopDialog } from "../../ui/useEscapeInTopDialog";
 import { AppImportDialog } from "../import/AppImportDialog";
 import { SidebarItemsSetting } from "../sidebar/SidebarItemsSetting";
 import { AboutSection } from "./AboutSection";
@@ -41,6 +42,9 @@ export function SettingsDialog({
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appImport, setAppImport] = useState(false);
+  // Escape in a dialog opened from here (a profile, a backup, a shortcut) closes only that dialog.
+  const dialog = useRef<HTMLDivElement>(null);
+  useEscapeInTopDialog(opened, onClose, dialog);
 
   useEffect(() => {
     if (!opened) return;
@@ -50,7 +54,14 @@ export function SettingsDialog({
 
   return (
     <>
-      <Modal opened={opened} onClose={onClose} title={t("settings.title")} size={960}>
+      <Modal
+        ref={dialog}
+        opened={opened}
+        onClose={onClose}
+        closeOnEscape={false}
+        title={t("settings.title")}
+        size={960}
+      >
         {error && (
           <Text role="alert" c="var(--bw-danger)">
             {t("settings.loadError", { message: error })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { addProperty, deleteProperty, properties } from "./schema";
+import { addProperty, addRelation, deleteProperty, properties } from "./schema";
 import { FIELD_CREATED, FIELD_TITLE } from "./view";
 import { coreFilters, newFilter, operatorsFor, type StoredFilter } from "./viewFilters";
 
@@ -12,6 +12,7 @@ function schema() {
     select: addProperty(doc, "Laden", "select"),
     date: addProperty(doc, "Tag", "date"),
     check: addProperty(doc, "Fertig", "checkbox"),
+    people: addRelation(doc, "Personen", "persons"),
   };
   return { doc, ids, list: properties(doc) };
 }
@@ -32,6 +33,16 @@ describe("filters of a view (DB-26)", () => {
     expect(operatorsFor(ids.check, list)).toEqual(["checked", "unchecked"]);
     expect(operatorsFor(FIELD_TITLE, list)).toContain("contains");
     expect(newFilter(ids.check, list).op).toBe("checked");
+    // Linked records (DB-15): whether any is linked, and on their titles.
+    expect(operatorsFor(ids.people, list)).toEqual([
+      "contains",
+      "notContains",
+      "empty",
+      "notEmpty",
+    ]);
+    expect(asked({ field: ids.people, op: "contains", text: "Anna" })).toEqual([
+      { field: ids.people, op: "contains", text: "Anna" },
+    ]);
   });
 
   it("asks only what is filled in", () => {

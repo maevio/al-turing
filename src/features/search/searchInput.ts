@@ -1,6 +1,7 @@
 // How a search input is read (SR-06): words, phrases in quotes, `-` in front leaves out what
 // contains a piece, `titel:` or `title:` in front looks in the title only. The same rules as the core
-// (crates/notiz-core/src/search.rs, `pieces`); everything else is text.
+// (crates/notiz-core/src/search.rs, `pieces`); everything else is text. `tag:` in front names a tag
+// (D-144): such pieces are taken out here, before the rest goes to the core (`splitTags`).
 
 export interface SearchPiece {
   text: string;
@@ -59,3 +60,65 @@ export function searchPieces(input: string): SearchPiece[] {
 /** The words of a piece, as the index sees them. */
 export const pieceWords = (piece: SearchPiece): string[] =>
   piece.text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** A `tag:` piece (D-144): pages with this tag, or with `-` in front, pages without it. */
+export interface TagPiece {
+  name: string;
+  excluded: boolean;
+  /** Still being typed (the last piece, no space after it): it stands for longer names too, like
+   * the last word of a search. */
+  growing: boolean;
+}
+
+const TAG_PREFIX = "tag:";
+
+/**
+ * Takes the `tag:` pieces out of a search input. The rest keeps every other piece as it was typed,
+ * read by the same rules as `searchPieces`, so that a `tag:` inside a phrase stays text.
+ */
+export function splitTags(input: string): { text: string; tags: TagPiece[] } {
+  const tags: TagPiece[] = [];
+  let text = "";
+  let rest = input;
+  let lastIsTag = false;
+  let lastIsOpen = false;
+  for (;;) {
+    const start = rest.search(/\S/u);
+    if (start < 0) {
+      text += rest;
+      break;
+    }
+    text += rest.slice(0, start);
+    rest = rest.slice(start);
+    let at = rest.startsWith("-") && followed(rest.slice(1)) ? 1 : 0;
+    const excluded = at === 1;
+    const prefix = [...TITLE_PREFIXES, TAG_PREFIX].find(
+      (candidate) =>
+        rest.slice(at, at + candidate.length).toLowerCase() === candidate &&
+        followed(rest.slice(at + candidate.length)),
+    );
+    if (prefix) at += prefix.length;
+    let end: number;
+    let name: string;
+    let open = false;
+    if (OPENING_QUOTE.test(rest.slice(at))) {
+      const inner = rest.slice(at + 1);
+      const close = inner.search(CLOSING_QUOTE);
+      end = close < 0 ? rest.length : at + 2 + close;
+      name = close < 0 ? inner : inner.slice(0, close);
+    } else {
+      const space = rest.search(/\s/u);
+      end = space < 0 ? rest.length : space;
+      name = rest.slice(at, end);
+      open = true;
+    }
+    lastIsTag = prefix === TAG_PREFIX;
+    lastIsOpen = open && !excluded;
+    if (lastIsTag) tags.push({ name, excluded, growing: false });
+    else text += rest.slice(0, end);
+    rest = rest.slice(end);
+  }
+  const last = tags.at(-1);
+  if (last && lastIsTag && lastIsOpen && !/\s$/u.test(input)) last.growing = true;
+  return { text, tags };
+}

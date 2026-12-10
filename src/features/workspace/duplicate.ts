@@ -8,6 +8,7 @@ import type * as Y from "yjs";
 import type { CopiedRecord } from "../../core/ipc";
 import { copyCollection } from "../collections/copyCollection";
 import { copyCanvas, copyPage, type Retarget } from "../templates/copy";
+import { copyPageTags } from "./tags";
 import {
   buildTree,
   createPage,
@@ -99,7 +100,9 @@ export async function copyContents(
   for (const copy of copies) {
     const { page, id } = copy;
     if (page.kind === "database") {
-      await store.fill(page.id, id, (source, content) => copyCollection(source, content, records));
+      await store.fill(page.id, id, (source, content) =>
+        copyCollection(source, content, records, { source: page.id, copy: id }),
+      );
       for (const record of copy.records) {
         if (record.hasBlocks) await store.fill(record.sourceId, record.id, copyBlocks);
       }
@@ -152,6 +155,8 @@ export function insertCopies(
       if (source.icon) setIcon(doc, page.id, source.icon, now);
       if (source.cover) setCover(doc, page.id, source.cover, now);
     }
+    // The copies carry the tags of their originals (D-144).
+    copyPageTags(doc, ids, now);
   });
   return copyId;
 }

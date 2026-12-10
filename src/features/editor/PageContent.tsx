@@ -20,9 +20,11 @@ interface Props {
   pageId: string;
   /** The visible page; hidden pages stay mounted to keep their undo history (BH-UR-06). */
   active: boolean;
+  /** A protected page (ED-40). */
+  locked: boolean;
 }
 
-export function PageContent({ doc, pageId, active }: Props) {
+export function PageContent({ doc, pageId, active, locked }: Props) {
   const { focusRequest } = useWorkspace();
   // Decided once, when the page opens: a page that grows while being edited keeps its editor.
   const [mode, setMode] = useState<Mode>(() => {
@@ -66,6 +68,7 @@ export function PageContent({ doc, pageId, active }: Props) {
         doc={doc}
         pageId={pageId}
         active={active}
+        locked={locked}
         startAt={mode.request?.target}
         openFind={mode.request?.find}
       />
@@ -78,6 +81,7 @@ export function PageContent({ doc, pageId, active }: Props) {
       count={mode.count}
       preparing={mode.kind === "preparing"}
       onEdit={edit}
+      locked={locked}
     />
   );
 }

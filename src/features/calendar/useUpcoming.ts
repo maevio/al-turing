@@ -9,6 +9,7 @@ import {
   addDays,
   type CalendarEvent,
   fromExternal,
+  outsideArchive,
   startOfDay,
   toEvent,
   upcoming,
@@ -70,7 +71,9 @@ export function useUpcoming(days: number) {
 
   if (items === null) return null;
   return upcoming(
-    items.filter((event) => !hidden.includes(event.collectionId)),
+    outsideArchive(items, workspace.archiveOwners).filter(
+      (event) => !hidden.includes(event.collectionId),
+    ),
     new Date(),
     days,
   );

@@ -70,6 +70,7 @@ Record document (doc kind "page", its own UUIDv7)
                       template?: true }                       // record template (TEMPLATES.md §7)
   values:     Y.Map<propertyId, value>                            // see §4
   valueItems: Y.Map<"<propertyId>/<optionId>", true>              // chosen options of multi-selects, §4
+  valueLinks: Y.Map<"<propertyId>/<recordId>", number>         // links of relations, time of linking, §4
 ```
 
 Why the values live in the record document and not in the collection document: a collection with 100,000 records in
@@ -95,7 +96,7 @@ value understandable even after the property changed its type (§7).
 | Checkbox (DB-10) | – | `{ t: "checkbox", v: true }` | Single value |
 | URL, e-mail, phone (DB-11) | – | `{ t: "url" \| "email" \| "phone", v: "…" }` – as entered, e-mail without “mailto:” (D-137) | Single value |
 | File (DB-12) | – | `Y.Map<"attachment:<hash>", { name, sortKey }>` – with the scheme prefix so the clean-up (D-67) finds them | Set |
-| Relation (DB-15) | Target collection, reverse property | `Y.Map<recordId, sortKey>` only on the owning side | Set |
+| Relation (DB-15) | `target` (collection); `reverse` on the owning property of a two-way relation, `reverseOf` on the reverse one (D-145) | One key `<propertyId>/<recordId>` per linked record in `valueLinks`, the value is the time of linking; only on the owning side | Set, add wins |
 | Formula, rollup (DB-14, DB-16) | Expression, or relation and function | – (projection only) | Derived |
 | Created, modified (DB-13) | – | – (from `record.createdAt` or the last change) | – |
 | Running number (DB-17) | Prefix | Open – needs coordination between devices; “Could”, later | – |
@@ -123,7 +124,9 @@ CREATE INDEX value_sort ON record_value(property_id, record_id, num, txt);   -- 
 CREATE TABLE record_item (record_id, property_id, item, PRIMARY KEY (record_id, property_id, item)) WITHOUT ROWID;
 CREATE INDEX item_by_property ON record_item(property_id, item, record_id);
 CREATE TABLE view_position (collection_id, view_id, record_id, position REAL, PRIMARY KEY (...)) WITHOUT ROWID;  -- D-73
-CREATE TABLE record_link (from_record, property_id, to_record, PRIMARY KEY (...));  -- relations, both directions
+CREATE TABLE record_link (from_record, property_id, to_record, linked_at,
+                          PRIMARY KEY (from_record, property_id, to_record)) WITHOUT ROWID;  -- migration 0017, D-145
+CREATE INDEX link_reverse ON record_link(to_record, property_id, from_record);   -- the reverse direction
 ```
 
 - `kind` is the type the value is stored in, `json` the value itself. `num` and `txt` are the sort columns and follow the
@@ -172,6 +175,10 @@ sum, minimum, maximum, earliest and latest date, checked, done; D-135).
   it with yrs, appends the change and updates the projection – **in one transaction** on the writer thread. The view is
   correct right afterwards; bulk changes are one transaction. The UI sends text values as new text; the core applies
   only the smallest difference to the `Y.Text`, so character-level merging is preserved.
+- **Relations** (D-145): rows carry the linked records the view can show (`links`: ID, title, icon), not their IDs as
+  a value. The UI writes the records it shows; the core keeps links to records it cannot show (in the trash, in a
+  collection outside the visible tree, deleted for good), so a link is only removed where it was seen. Writing the
+  reverse property of a two-way relation changes the documents of the owning records, in the same transaction.
 - If a record is open as a page at the same time, the UI receives an event and reloads its document (as with outside
   changes, D-60). The editor keeps editing the blocks.
 - Why the core writes: otherwise the UI would have to load thousands of documents for a bulk change; projection and
@@ -249,7 +256,9 @@ devices. This does not apply to sets (§4, tested in `tests/record_values.rs`).
 - **Attachment clean-up** (D-67): file properties store `attachment:<hash>` and are found that way.
 - **Duplicating** (NAV-14, D-133): the core copies the records and record templates into a new, empty collection (one
   transaction, without the trash, order kept); afterwards the UI copies the collection document with the same IDs for
-  properties and options, and the blocks of the records. Copied values share attachments through the hash.
+  properties and options, and the blocks of the records. Copied values share attachments through the hash. Links of
+  relations within the collection point to the copies, links into other collections stay; the copy shows in no
+  other collection (D-145).
 
 ## 11. Split into tasks
 
@@ -264,8 +273,8 @@ devices. This does not apply to sets (§4, tested in `tests/record_values.rs`).
 | M7-8 | CSV import and export (IO-06, IO-12), Markdown export of collections |
 
 “Should” and “Could” features build on the same model. Implemented by now: calendar (D-93), formulas, status, grouping,
-column totals, list and gallery views (D-135), URL, e-mail and phone values (D-137). Relations, filter groups, embedded
-collections and bulk editing follow by priority.
+column totals, list and gallery views (D-135), URL, e-mail and phone values (D-137), relations (M41, D-145). Filter
+groups, embedded collections and bulk editing follow by priority.
 
 ## 12. Deliberately open
 

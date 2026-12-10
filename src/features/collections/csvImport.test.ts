@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { CsvColumn } from "../../core/ipc";
-import { initialPlan, NEW_PROPERTY, prepareSchema, SKIP } from "./csvImport";
-import { addOption, addProperty, properties } from "./schema";
+import { csvTargets, initialPlan, NEW_PROPERTY, prepareSchema, SKIP } from "./csvImport";
+import { addOption, addProperty, addRelation, properties } from "./schema";
 import { FIELD_TITLE } from "./view";
 
 const column = (
@@ -25,6 +25,11 @@ describe("the plan of a CSV import (IO-06)", () => {
     // Without a column called so, the first one is the title.
     const first = initialPlan([column("Sache"), column("Menge")], []);
     expect(first.map((step) => step.target)).toEqual([FIELD_TITLE, NEW_PROPERTY]);
+    // Linked records are not read from a file (D-145): a relation of the same name is no target.
+    const people = addRelation(doc, "Personen", "persons");
+    const again = initialPlan([column("Name"), column("Personen")], properties(doc));
+    expect(again.map((step) => step.target)).toEqual([FIELD_TITLE, NEW_PROPERTY]);
+    expect(csvTargets(properties(doc)).map((property) => property.id)).not.toContain(people);
   });
 
   it("adds new properties and only the options that are missing", () => {

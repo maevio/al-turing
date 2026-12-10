@@ -7,7 +7,7 @@ import { ExternalLink, Mail, Phone } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type * as Y from "yjs";
-import type { CellValue } from "../../core/ipc";
+import type { CellValue, LinkedRecord } from "../../core/ipc";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { historyAction } from "../editor/historyKeys";
@@ -25,8 +25,9 @@ import {
 import classes from "./collections.module.css";
 import { type LinkKind, linkTarget } from "./linkValues";
 import { OptionPicker } from "./OptionPicker";
+import { RelationPicker } from "./RelationPicker";
 import { RichTextField } from "./RichTextField";
-import { addOption, PHASES, type Property } from "./schema";
+import { addOption, PHASES, type Property, RELATION } from "./schema";
 import { inPhaseOrder, optionValue } from "./status";
 
 interface Props {
@@ -38,6 +39,8 @@ interface Props {
   endLabel: string;
   /** Text values can be formatted here (on the record's page). */
   rich?: boolean;
+  /** The records a relation links to, as the row shows them (DB-15). */
+  links?: LinkedRecord[];
   /** Resolves once the table shows the result (it handles and shows errors itself). */
   onSave: (value: CellValue | null) => Promise<void>;
 }
@@ -350,6 +353,16 @@ function Editor(props: Props) {
     case "multiSelect":
     case "status":
       return <SelectCell {...props} />;
+    case RELATION:
+      return (
+        <RelationPicker
+          property={property}
+          links={props.links ?? []}
+          label={label}
+          wrap={props.rich}
+          onSave={onSave}
+        />
+      );
     case "date":
       return (
         <DateCell

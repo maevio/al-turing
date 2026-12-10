@@ -21,6 +21,7 @@ import { useWorkspace } from "../workspace/WorkspaceProvider";
 import classes from "./ContentButtonBlock.module.css";
 import { watchFresh } from "./contentButton";
 import { EditorActionsContext } from "./editorActions";
+import { useEditable } from "./pageLock";
 
 const config = {
   type: "contentButton",
@@ -74,7 +75,7 @@ function ContentButtonView({ block, editor }: Props) {
   // A ref, not state: a disabled button would drop the focus, and Cmd+Z right after the click
   // would then miss the page (its undo listens inside the editor).
   const busy = useRef(false);
-  const editable = editor.isEditable && actions?.insertTemplate != null;
+  const editable = useEditable(editor) && actions?.insertTemplate != null;
 
   const open = () => {
     setDraft({ label, templateId });

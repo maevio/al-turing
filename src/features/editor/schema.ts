@@ -6,6 +6,7 @@ import {
   createHeadingBlockSpec,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
+  defaultStyleSpecs,
 } from "@blocknote/core";
 import { attachmentBlock } from "./AttachmentBlock";
 import { calloutBlock } from "./CalloutBlock";
@@ -15,6 +16,7 @@ import { dateChip } from "./DateChip";
 import { imageBlock } from "./ImageBlock";
 import { inlineMath, mathBlock } from "./MathBlock";
 import { pageRef } from "./PageRef";
+import { subscript, superscript } from "./scriptStyles";
 
 export { CONTENT_FRAGMENT } from "../../core/ydoc/pageFormat";
 
@@ -46,4 +48,6 @@ export const schema = BlockNoteSchema.create({
   },
   // `inlineMath`: a formula within text (ED-16); `date`: a day within text (ED-25).
   inlineContentSpecs: { ...defaultInlineContentSpecs, pageRef, inlineMath, date: dateChip },
+  // Raised and lowered text for formulas, footnote marks and units (ED-19).
+  styleSpecs: { ...defaultStyleSpecs, superscript, subscript },
 });

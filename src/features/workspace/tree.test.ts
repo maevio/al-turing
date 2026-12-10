@@ -3,6 +3,8 @@ import * as Y from "yjs";
 import { areaOf } from "./areas";
 import {
   allPages,
+  archivedPages,
+  archiveOwners,
   buildTree,
   createPage,
   createTemplate,
@@ -12,8 +14,10 @@ import {
   type PageRecord,
   renamePage,
   restorePage,
+  setArchived,
   setArea,
   setCover,
+  setReadOnly,
   setWorkspaceLook,
   subtreeIds,
   type TreeNode,
@@ -222,6 +226,21 @@ describe("page tree", () => {
     expect(allPages(doc).get("a")?.cover).toEqual({ url, y: 50 });
   });
 
+  it("protects a page and lifts the protection without counting it as a change (ED-40)", () => {
+    const doc = workspace();
+    createPage(doc, { id: "a", parentId: null, title: "Vertrag", now: 1 });
+    expect(allPages(doc).get("a")?.readOnly).toBe(false);
+    setReadOnly(doc, "a", true);
+    expect(allPages(doc).get("a")?.readOnly).toBe(true);
+    expect(allPages(doc).get("a")?.updatedAt).toBe(1);
+    setReadOnly(doc, "a", false);
+    expect(allPages(doc).get("a")?.readOnly).toBe(false);
+    expect(doc.getMap<Y.Map<unknown>>("pages").get("a")?.has("readOnly")).toBe(false);
+    // Only a plain true protects: what another version wrote otherwise leaves the page open.
+    doc.getMap<Y.Map<unknown>>("pages").get("a")?.set("readOnly", "ja");
+    expect(allPages(doc).get("a")?.readOnly).toBe(false);
+  });
+
   it("keeps the cover of a template for the pages made from it (ED-35)", () => {
     const doc = workspace();
     const url = `attachment:${"cd".repeat(32)}`;
@@ -262,6 +281,78 @@ describe("page tree", () => {
     createPage(doc, { id: "b", parentId: "a", title: "Notiz", now: 1 });
     expect(allPages(doc).get("a")?.importRoot).toBe(true);
     expect(allPages(doc).get("b")?.importRoot).toBe(false);
+  });
+
+  it("archives a page with its subpages and brings it back to its old place (NAV-27)", () => {
+    const doc = workspace();
+    for (const id of ["a", "b", "c"]) {
+      createPage(doc, { id, parentId: null, title: id.toUpperCase(), now: 1 });
+    }
+    createPage(doc, { id: "b1", parentId: "b", title: "B1", now: 1 });
+    setArchived(doc, "b", 5);
+    expect(titles(buildTree(doc))).toEqual(["A", "C"]);
+    expect(titles(buildTree(doc, { archived: true }))).toEqual(["A", ["B", ["B1"]], "C"]);
+    // Nothing is deleted, and the page keeps its place among the recently changed ones.
+    expect(allPages(doc).get("b")).toMatchObject({ archivedAt: 5, updatedAt: 1, trashedAt: null });
+    setArchived(doc, "b", null);
+    expect(titles(buildTree(doc))).toEqual(["A", ["B", ["B1"]], "C"]);
+    expect(doc.getMap<Y.Map<unknown>>("pages").get("b")?.has("archivedAt")).toBe(false);
+    createTemplate(doc, { id: "t", title: "Vorlage", icon: null, kind: "flow", now: 6 });
+    expect(() => setArchived(doc, "t", 7)).toThrow();
+  });
+
+  it("lists the archived pages and what lies in the archive with each (NAV-27)", () => {
+    const doc = workspace();
+    createPage(doc, { id: "a", parentId: null, title: "A", now: 1 });
+    createPage(doc, { id: "a1", parentId: "a", title: "A1", now: 1 });
+    createPage(doc, { id: "a2", parentId: "a1", title: "A2", now: 1 });
+    createPage(doc, { id: "b", parentId: null, title: "B", now: 1 });
+    createPage(doc, { id: "c", parentId: null, title: "C", now: 1 });
+    // A subpage archived before its parent lies in the archive with the parent.
+    setArchived(doc, "a1", 2);
+    setArchived(doc, "a", 3);
+    setArchived(doc, "b", 4);
+    // An archived page in the trash is in the trash, not in the archive.
+    setArchived(doc, "c", 5);
+    trashPage(doc, "c", 6);
+    const full = buildTree(doc, { archived: true });
+    expect(archivedPages(full).map((page) => page.id)).toEqual(["b", "a"]);
+    expect([...archiveOwners(full)]).toEqual([
+      ["a", "a"],
+      ["a1", "a"],
+      ["a2", "a"],
+      ["b", "b"],
+    ]);
+    // Brought back, the parent leaves the subpage archived on its own.
+    setArchived(doc, "a", null);
+    expect(titles(buildTree(doc))).toEqual(["A"]);
+    expect(archivedPages(buildTree(doc, { archived: true })).map((page) => page.id)).toEqual([
+      "b",
+      "a1",
+    ]);
+  });
+
+  it("places and moves pages among the siblings the tree shows (NAV-27)", () => {
+    const doc = workspace();
+    for (const id of ["a", "b", "c"]) createPage(doc, { id, parentId: null, title: id, now: 1 });
+    setArchived(doc, "b", 2);
+    // At the end of what the tree shows: after "c", not between the archived "b" and "c".
+    createPage(doc, { id: "d", parentId: null, title: "d", index: 2, now: 3 });
+    expect(titles(buildTree(doc))).toEqual(["a", "c", "d"]);
+    movePage(doc, "a", null, 1, 4);
+    expect(titles(buildTree(doc))).toEqual(["c", "a", "d"]);
+  });
+
+  it("restores a page from the trash into the archive it was taken from (NAV-27)", () => {
+    const doc = workspace();
+    createPage(doc, { id: "a", parentId: null, title: "A", now: 1 });
+    createPage(doc, { id: "a1", parentId: "a", title: "A1", now: 1 });
+    setArchived(doc, "a", 2);
+    trashPage(doc, "a1", 3);
+    restorePage(doc, "a1", 4);
+    expect(allPages(doc).get("a1")?.parentId).toBe("a");
+    expect(titles(buildTree(doc))).toEqual([]);
+    expect(archiveOwners(buildTree(doc, { archived: true })).get("a1")).toBe("a");
   });
 });
 

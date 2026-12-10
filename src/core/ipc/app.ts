@@ -29,6 +29,18 @@ export async function setWindowTheme(theme: "light" | "dark" | null): Promise<vo
 }
 
 /**
+ * Shows the window once the app has drawn (D-146). On Windows it opens hidden
+ * (src-tauri/tauri.windows.conf.json), so the webview's white start never shows; elsewhere it is
+ * visible already and is left as it is, so it does not jump to the front.
+ */
+export async function showWindow(): Promise<void> {
+  if (!isTauri()) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  const window = getCurrentWindow();
+  if (!(await window.isVisible())) await window.show();
+}
+
+/**
  * Whether the window frame can let the desktop show through (D-129): only on macOS, where the
  * window is created transparent with the system's sidebar material behind it
  * (src-tauri/tauri.macos.conf.json). Windows and Linux keep an opaque frame.
@@ -60,6 +72,16 @@ export function openExternal(url: string): Promise<void> {
 /** Lets the user choose a place and saves the rescue file there; null if cancelled (BH-SAVE-05). */
 export function saveRescueFile(name: string, contents: string): Promise<string | null> {
   return invoke<string | null>("save_rescue_file", { name, contents });
+}
+
+/** Lets the user choose a place and saves the changed keyboard shortcuts there (D-149); null if cancelled. */
+export function saveShortcutsFile(contents: string): Promise<string | null> {
+  return invoke<string | null>("save_shortcuts_file", { contents });
+}
+
+/** Lets the user choose a file of keyboard shortcuts and returns its text (D-149); null if cancelled. */
+export function openShortcutsFile(): Promise<string | null> {
+  return invoke<string | null>("open_shortcuts_file");
 }
 
 /** Debug builds only: the self-test scenario requested via NOTIZ_SELFTEST, or null. */

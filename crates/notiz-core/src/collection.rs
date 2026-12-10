@@ -9,7 +9,7 @@
 //! `record_template` instead of `record`: everything that lists records reads `record` and so never
 //! shows a template; only [`record_info`] and [`record_templates`] see it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use yrs::any::Number;
@@ -23,10 +23,12 @@ use crate::error::CoreError;
 use crate::update_log::{self, DocKind};
 
 pub mod csv;
+mod links;
 mod query;
 mod summary;
 mod values;
 
+pub use links::RELATION;
 pub use query::{
     Condition, FIELD_CHANGED, FIELD_CREATED, FIELD_TEXT, FIELD_TITLE, Filter, Sort, ViewPage,
     ViewQuery, find_records, query_view, record_info, record_position, record_templates,
@@ -35,8 +37,8 @@ pub use query::{
 pub use summary::{ColumnSummary, summarize_column};
 use values::shown_value;
 pub use values::{
-    DONE, OptionInfo, PHASES, PropertyInfo, TextMark, TextStyle, VALUE_ITEMS, VALUES, Value,
-    as_text, date_ms, shown,
+    DONE, OptionInfo, PHASES, PropertyInfo, StoredLink, TextMark, TextStyle, VALUE_ITEMS,
+    VALUE_LINKS, VALUES, Value, as_text, date_ms, shown,
 };
 
 /// Map of a record document with what makes it a record.
@@ -81,6 +83,19 @@ pub struct RecordRow {
     pub preview: Option<String>,
     /// The picture at the head of the record (ED-35).
     pub cover: Option<RecordCover>,
+    /// The records linked through each relation property (DB-15, D-145), in the order shown; only
+    /// rows of a view and of a record page carry them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub links: BTreeMap<String, Vec<LinkedRecord>>,
+}
+
+/// A record as a relation shows it: enough for a chip that opens it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedRecord {
+    pub id: String,
+    pub title: String,
+    pub icon: Option<String>,
 }
 
 /// The picture at the head of a record (ED-35): an attachment, and which part of it shows, from 0
@@ -157,6 +172,8 @@ pub struct RecordFields {
     pub template: bool,
     /// The picture at its head (ED-35).
     pub cover: Option<RecordCover>,
+    /// The links of its relations (D-145).
+    pub links: Vec<StoredLink>,
 }
 
 /// A cover as stored in the record map; anything but an attachment's address counts as none.
@@ -202,6 +219,7 @@ pub fn record_of(doc: &Doc) -> Option<RecordFields> {
         values: values::stored_values(doc),
         template: matches!(record.get(&txn, TEMPLATE), Some(Out::Any(Any::Bool(true)))),
         cover: cover_of(&record, &txn),
+        links: values::stored_links(doc),
     })
 }
 
@@ -234,10 +252,12 @@ pub fn store_record(
         conn.execute("DELETE FROM record WHERE id = ?1", [doc_id])?;
         conn.execute("DELETE FROM record_template WHERE id = ?1", [doc_id])?;
         values::store(conn, doc_id, &BTreeMap::new(), &HashMap::new())?;
+        values::store_links(conn, doc_id, &[])?;
         return Ok(());
     };
     let properties = property_infos(conn, &record.collection_id)?;
     values::store(conn, doc_id, &record.values, &properties)?;
+    values::store_links(conn, doc_id, &record.links)?;
     let updated_at = last_change(conn, doc_id)?.unwrap_or(record.created_at);
     let (table, other) = if record.template {
         ("record_template", "record")
@@ -478,7 +498,8 @@ pub fn project_collection(conn: &Connection, collection_id: &str) -> Result<(), 
 pub fn rebuild(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         "DELETE FROM record; DELETE FROM record_template; DELETE FROM collection_property;
-         DELETE FROM record_value; DELETE FROM record_item; DELETE FROM view_position;",
+         DELETE FROM record_value; DELETE FROM record_item; DELETE FROM record_link;
+         DELETE FROM view_position;",
     )?;
     let docs: Vec<(String, String)> = conn
         // Collections first: records are projected by their schema.
@@ -520,6 +541,8 @@ pub struct NewRecord<'a> {
     pub template: bool,
     /// The picture at its head (ED-35), from the record or template it copies.
     pub cover: Option<&'a RecordCover>,
+    /// Links of its relations (D-145), from the record or template it copies, with their times.
+    pub links: &'a [StoredLink],
 }
 
 /// The first state of a record document: what makes it a record, and its values.
@@ -544,6 +567,9 @@ pub fn record_update(
     }
     for (property_id, value) in initial_values {
         values::write(&mut txn, property_id, Some(value))?;
+    }
+    for link in new.links {
+        values::link_one(&mut txn, &link.property_id, &link.record_id, link.linked_at);
     }
     Ok(txn.encode_update_v1())
 }
@@ -581,6 +607,7 @@ pub fn create_records(
             template: false,
             preview: None,
             cover: None,
+            links: BTreeMap::new(),
         });
     }
     Ok(rows)
@@ -612,10 +639,11 @@ pub fn create_template(
     record_info(tx, &id)?.ok_or_else(|| not_a_record(&id))
 }
 
-/// A copy of a record or template in its collection, with its symbol and values, as a record or as
-/// a template (D-109): a new record from a template, or a template from a record. The blocks come
-/// as `content`, an update the frontend made by copying them with new block ids; it may only hold
-/// blocks, nothing that makes the document a record. Returns the projection row of the copy.
+/// A copy of a record or template in its collection, with its symbol, values and links, as a
+/// record or as a template (D-109): a new record from a template, or a template from a record. The
+/// blocks come as `content`, an update the frontend made by copying them with new block ids; it may
+/// only hold blocks, nothing that makes the document a record. Returns the projection row of the
+/// copy.
 pub fn copy_record(
     tx: &Connection,
     source_id: &str,
@@ -634,6 +662,7 @@ pub fn copy_record(
         created_at: now,
         template: copy.template,
         cover: fields.cover.as_ref(),
+        links: &fields.links,
     };
     let initial: Vec<(&str, Value)> = fields
         .values
@@ -693,7 +722,8 @@ pub struct CopiedRecord {
 
 /// Copies the records and record templates of a collection that are not in the trash into its
 /// duplicate (NAV-14, D-133): an empty collection whose schema is a copy of the first, so property
-/// ids stay. Titles, symbols and values come along, records as records and templates as templates.
+/// ids stay. Titles, symbols, values and links come along, records as records and templates as
+/// templates; links between the records point to their copies (D-145).
 /// The copies count as made now, one millisecond apart in the order of the originals, so every view
 /// keeps that order. Their blocks follow from the frontend, which copies them like those of a page.
 /// Returns which record became which, the oldest first.
@@ -735,8 +765,10 @@ pub fn copy_records_into(
         )?
         .query_map([source_collection_id], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
-    let mut copies = Vec::with_capacity(sources.len());
-    for (source_id, created_at) in sources.into_iter().zip(now..) {
+    // First which records are copied and what their copies are called, so that links between
+    // them can point to the copies.
+    let mut planned = Vec::with_capacity(sources.len());
+    for source_id in sources {
         let source = update_log::load_doc(tx, &source_id)?;
         // The document decides, should its projection lag behind.
         let Some(fields) = record_of(&source).filter(|fields| {
@@ -744,14 +776,25 @@ pub fn copy_records_into(
         }) else {
             continue;
         };
-        let id = update_log::new_id();
-        update_log::create_doc(tx, &id, DocKind::Page)?;
+        let blocks = has_blocks(&source);
+        planned.push((source_id, update_log::new_id(), fields, blocks));
+    }
+    let copied: HashMap<&str, &str> = planned
+        .iter()
+        .map(|(source_id, id, ..)| (source_id.as_str(), id.as_str()))
+        .collect();
+    let own = links::own_relations(tx, source_collection_id)?;
+    let mut copies = Vec::with_capacity(planned.len());
+    for ((source_id, id, fields, blocks), created_at) in planned.iter().zip(now..) {
+        update_log::create_doc(tx, id, DocKind::Page)?;
+        let links = copied_links(&fields.links, &own, &copied);
         let new = NewRecord {
             title: &fields.title,
             icon: fields.icon.as_deref(),
             created_at,
             template: fields.template,
             cover: fields.cover.as_ref(),
+            links: &links,
         };
         let values: Vec<(&str, Value)> = fields
             .values
@@ -759,15 +802,37 @@ pub fn copy_records_into(
             .map(|(property, value)| (property.as_str(), value.clone()))
             .collect();
         let update = record_update(target_collection_id, &new, &values)?;
-        update_log::append_in(tx, &id, &[update], device_id)?;
-        project_record(tx, &id)?;
+        update_log::append_in(tx, id, &[update], device_id)?;
+        project_record(tx, id)?;
         copies.push(CopiedRecord {
-            source_id,
-            id,
-            has_blocks: has_blocks(&source),
+            source_id: source_id.clone(),
+            id: id.clone(),
+            has_blocks: *blocks,
         });
     }
     Ok(copies)
+}
+
+/// The links of a copied record (D-145): those of a relation within the collection point to the
+/// copies, or go if the record linked was not copied (it is in the trash); links into other
+/// collections stay as they are, with their times.
+fn copied_links(
+    links: &[StoredLink],
+    own: &HashSet<String>,
+    copied: &HashMap<&str, &str>,
+) -> Vec<StoredLink> {
+    links
+        .iter()
+        .filter_map(|link| {
+            if !own.contains(&link.property_id) {
+                return Some(link.clone());
+            }
+            copied.get(link.record_id.as_str()).map(|copy| StoredLink {
+                record_id: (*copy).to_owned(),
+                ..link.clone()
+            })
+        })
+        .collect()
 }
 
 /// Whether a page document has any blocks (markers only come with blocks).
@@ -981,6 +1046,7 @@ pub fn records(
                 template: false,
                 preview: None,
                 cover: RecordCover::from_columns(row.get(7)?, row.get(8)?),
+                links: BTreeMap::new(),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -1001,24 +1067,76 @@ pub fn records(
         .collect())
 }
 
+/// What writing a value did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ValueWritten {
+    /// The value before, as stored (for undo).
+    pub previous: Option<Value>,
+    /// The documents that changed: the record, or for the reverse side of a two-way relation the
+    /// owning records (D-145).
+    pub changed: Vec<String>,
+}
+
 /// Sets (or with `None` clears) one value of a record; texts and sets change only what differs.
-/// Returns the value before, as stored (for undo).
 pub fn set_value(
     tx: &Connection,
     record_id: &str,
     property_id: &str,
     value: Option<&Value>,
     device_id: &str,
-) -> Result<Option<Value>, CoreError> {
+) -> Result<ValueWritten, CoreError> {
+    if let Some(plan) = links::reverse_plan(tx, record_id, property_id, value)? {
+        return write_reverse(tx, record_id, plan, device_id);
+    }
+    let value = links::checked_value(tx, record_id, property_id, value)?;
     let mut previous = None;
     change(tx, record_id, device_id, |doc| {
         record_map(doc).ok_or_else(|| not_a_record(record_id))?;
         let mut txn = doc.transact_mut();
-        previous = values::write(&mut txn, property_id, value)?;
+        previous = values::write(&mut txn, property_id, value.as_ref())?;
         Ok(())
     })?;
     project_record(tx, record_id)?;
-    Ok(previous)
+    Ok(ValueWritten {
+        previous,
+        changed: vec![record_id.to_owned()],
+    })
+}
+
+/// Writes the reverse property of a two-way relation (D-145): the links change in the documents of
+/// the owning records, all in the caller's transaction; the record itself keeps nothing.
+fn write_reverse(
+    tx: &Connection,
+    record_id: &str,
+    plan: links::ReversePlan,
+    device_id: &str,
+) -> Result<ValueWritten, CoreError> {
+    for owner in &plan.remove {
+        change(tx, owner, device_id, |doc| {
+            values::unlink_one(&mut doc.transact_mut(), &plan.owner_property, record_id);
+            Ok(())
+        })?;
+        project_record(tx, owner)?;
+    }
+    // One millisecond apart and after the links there are, so records linked together keep the
+    // order they were sent in, behind those linked before.
+    let last: Option<i64> = tx
+        .prepare_cached(
+            "SELECT max(linked_at) FROM record_link WHERE to_record = ?1 AND property_id = ?2",
+        )?
+        .query_row(params![record_id, plan.owner_property], |row| row.get(0))?;
+    for (at, owner) in (values::next_link_time(last)..).zip(&plan.add) {
+        change(tx, owner, device_id, |doc| {
+            record_map(doc).ok_or_else(|| not_a_record(owner))?;
+            values::link_one(&mut doc.transact_mut(), &plan.owner_property, record_id, at);
+            Ok(())
+        })?;
+        project_record(tx, owner)?;
+    }
+    Ok(ValueWritten {
+        previous: plan.previous,
+        changed: plan.remove.into_iter().chain(plan.add).collect(),
+    })
 }
 
 /// What a change of a property's type would do to its values (DB-33): how many there are, how

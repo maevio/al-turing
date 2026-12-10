@@ -112,7 +112,6 @@ export function DocumentImportDialog({
           pdfMode,
           keepOriginal,
           password: needsPassword ? password : undefined,
-          tagsLine: (tags) => t("documentImport.tags", { tags }),
         },
         {
           signal: controller.signal,

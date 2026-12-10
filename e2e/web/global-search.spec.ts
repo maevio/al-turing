@@ -188,3 +188,86 @@ test("pages in the trash stay out; Escape returns the focus", async ({ page }) =
   await page.keyboard.type("kuehl");
   await expect(options(page)).toHaveCount(2);
 });
+
+test("SR-12 a search is saved with its filters and runs again", async ({ page }) => {
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  await page.keyboard.type("kuehlschrank -keller");
+  await chooseFilter(page, "Art", "Seiten");
+  await expect(options(page)).toHaveCount(2);
+
+  // A name suggested from the input; Escape closes the form and leaves the search open.
+  const save = page.getByRole("button", { name: "Suche speichern …" });
+  await save.click();
+  const name = page.getByRole("textbox", { name: "Name der Suche" });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("kuehlschrank -keller");
+  await name.press("Escape");
+  await expect(name).toBeHidden();
+  await expect(searchField(page)).toBeFocused();
+  await save.click();
+  await name.fill("Kühlschrank");
+  await name.press("Enter");
+  await expect(page.getByRole("button", { name: "Gespeichert als „Kühlschrank“" })).toBeVisible();
+  await expect(searchField(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(searchField(page)).toBeHidden();
+
+  // The sidebar lists it; a click opens the search with its input and filters.
+  const list = page.getByRole("navigation", { name: "Gespeicherte Suchen" });
+  await list.getByRole("button", { name: "Kühlschrank" }).click();
+  await expect(searchField(page)).toHaveValue("kuehlschrank -keller");
+  await expect(page.getByRole("combobox", { name: "Art" })).toHaveValue("Seiten");
+  await expect(options(page)).toHaveCount(2);
+
+  // The empty dialog offers it too; Enter runs it.
+  await searchField(page).fill("");
+  await expect(options(page)).toHaveCount(1);
+  await expect(options(page)).toContainText("Kühlschrank");
+  await page.keyboard.press("Enter");
+  await expect(searchField(page)).toHaveValue("kuehlschrank -keller");
+
+  // Saving under a name in use replaces that search, and says so first.
+  await chooseFilter(page, "Art", "Alle Arten");
+  await page.getByRole("button", { name: "Suche speichern …" }).click();
+  await name.fill("KÜHLSCHRANK");
+  await expect(
+    page.getByText("Ersetzt Eingabe und Filter der gespeicherten Suche „Kühlschrank“."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ersetzen" }).click();
+  await expect(page.getByRole("button", { name: "Gespeichert als „KÜHLSCHRANK“" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list.getByRole("button")).toHaveText(["KÜHLSCHRANK"]);
+
+  // Renamed from its context menu, found in the command palette by that name.
+  await list.getByRole("button", { name: "KÜHLSCHRANK" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Umbenennen …" }).click();
+  const rename = page.getByRole("dialog", { name: "Gespeicherte Suche umbenennen" });
+  await rename.getByRole("textbox", { name: "Name der Suche" }).fill("Kühlgeräte");
+  await rename.getByRole("button", { name: "Speichern" }).click();
+  await expect(list.getByRole("button")).toHaveText(["Kühlgeräte"]);
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("combobox", { name: "Befehle und Seiten" });
+  await expect(palette).toBeFocused();
+  await palette.fill("kühlgeräte");
+  await page
+    .getByRole("listbox", { name: "Befehle und Seiten" })
+    .getByRole("group", { name: "Befehle" })
+    .getByRole("option", { name: "Gespeicherte Suche: Kühlgeräte" })
+    .click();
+  await expect(searchField(page)).toHaveValue("kuehlschrank -keller");
+  await expect(page.getByRole("combobox", { name: "Art" })).toHaveValue("Alle Arten");
+  await expect(options(page)).toHaveCount(2);
+  await page.keyboard.press("Escape");
+
+  // Deleted only after a confirmation; the list goes with the last one.
+  await list.getByRole("button", { name: "Kühlgeräte" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Löschen …" }).click();
+  const confirm = page.getByRole("dialog", { name: "Gespeicherte Suche „Kühlgeräte“ löschen?" });
+  await confirm.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(list.getByRole("button")).toHaveText(["Kühlgeräte"]);
+  await list.getByRole("button", { name: "Kühlgeräte" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Löschen …" }).click();
+  await confirm.getByRole("button", { name: "Löschen" }).click();
+  await expect(list).toBeHidden();
+  await saved(page);
+});

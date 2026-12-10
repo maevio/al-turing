@@ -31,6 +31,8 @@ interface Options {
   surface: RefObject<HTMLElement | null>;
   api: RefObject<ExcalidrawImperativeAPI | null>;
   doc: Y.Doc;
+  /** A protected page (ED-40): nothing is added, opened or dropped. */
+  locked: boolean;
   /** Whether the container tool waits for a place. */
   placing: boolean;
   setPlacing: (placing: boolean) => void;
@@ -58,8 +60,8 @@ export function useCanvasInput(options: Options): void {
       if (api.current) pointer = sceneCoords(api.current, event);
     };
     const pointerUp = (event: PointerEvent) => {
-      const { api, doc, placing, setPlacing } = current.current;
-      if (!pressed || !api.current) return;
+      const { api, doc, locked, placing, setPlacing } = current.current;
+      if (!pressed || !api.current || locked) return;
       const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
       pressed = null;
       if (moved >= CLICK_DISTANCE) return;
@@ -73,8 +75,8 @@ export function useCanvasInput(options: Options): void {
       if (free && !elementAt(api.current, at)) freeClick = at;
     };
     const doubleClick = (event: MouseEvent) => {
-      const { api, doc } = current.current;
-      if (!api.current || !isSurface(event.target)) return;
+      const { api, doc, locked } = current.current;
+      if (!api.current || !isSurface(event.target) || locked) return;
       if (api.current.getAppState().activeTool.type !== "selection") return;
       const at = sceneCoords(api.current, event);
       const hit = elementAt(api.current, at);
@@ -86,8 +88,8 @@ export function useCanvasInput(options: Options): void {
       else addContainer(api.current, doc, at);
     };
     const keyDown = (event: KeyboardEvent) => {
-      const { api, doc, placing, setPlacing, startPlacing } = current.current;
-      if (!api.current || isWritable(event.target) || inContainer(event.target)) return;
+      const { api, doc, locked, placing, setPlacing, startPlacing } = current.current;
+      if (!api.current || locked || isWritable(event.target) || inContainer(event.target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "Escape" && placing) {
         setPlacing(false);
@@ -117,21 +119,22 @@ export function useCanvasInput(options: Options): void {
       }
     };
     const dragOver = (event: DragEvent) => {
+      if (current.current.locked) return;
       if (event.dataTransfer?.types.includes("Files") && !inContainer(event.target)) {
         event.preventDefault();
       }
     };
     const drop = (event: DragEvent) => {
-      const { api, doc, onError } = current.current;
+      const { api, doc, locked, onError } = current.current;
       const files = [...(event.dataTransfer?.files ?? [])];
-      if (!api.current || files.length === 0 || inContainer(event.target)) return;
+      if (!api.current || locked || files.length === 0 || inContainer(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
       insertFiles(api.current, doc, files, sceneCoords(api.current, event)).catch(onError);
     };
     const paste = (event: ClipboardEvent) => {
-      const { api, doc, onError } = current.current;
-      if (!api.current || isWritable(event.target) || inContainer(event.target)) return;
+      const { api, doc, locked, onError } = current.current;
+      if (!api.current || locked || isWritable(event.target) || inContainer(event.target)) return;
       const place = pointer ?? viewCenter(api.current);
       const files = [...(event.clipboardData?.files ?? [])];
       if (files.length > 0) {

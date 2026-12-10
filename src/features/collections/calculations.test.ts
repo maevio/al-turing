@@ -4,7 +4,7 @@ import type { ColumnSummary } from "../../core/ipc";
 import de from "../../i18n/de.json";
 import type { MessageKey } from "../../i18n/messages";
 import { calculationsFor, formatCalculation } from "./calculations";
-import { addProperty, type Property, properties, setPropertyConfig } from "./schema";
+import { addProperty, addRelation, type Property, properties, setPropertyConfig } from "./schema";
 import { FIELD_CREATED, FIELD_TITLE } from "./view";
 
 const t = (key: MessageKey) => de[key];
@@ -29,6 +29,7 @@ function columns() {
       addProperty(doc, type, type),
     ]),
   );
+  ids.relation = addRelation(doc, "relation", "persons");
   return { doc, ids, list: () => properties(doc) };
 }
 
@@ -57,6 +58,8 @@ describe("calculations at the foot of a table (DB-30)", () => {
       "percentChecked",
     ]);
     expect(calculationsFor(ids.status as string, list())).toContain("percentDone");
+    // Linked records are not added up (D-145).
+    expect(calculationsFor(ids.relation as string, list())).toEqual([]);
     expect(calculationsFor(ids.multiSelect as string, list())).toEqual([
       "count",
       "filled",

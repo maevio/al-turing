@@ -4,6 +4,13 @@
   text-underline-offset: 3px;
 }
 
+/* Raised and lowered text (ED-19) leaves the height of its line as it is; the read view does the
+   same (ReadView.module.css). */
+.editor :global(.bn-inline-content sup),
+.editor :global(.bn-inline-content sub) {
+  line-height: 0;
+}
+
 /* Page text in the typeface and size chosen on this device (D-134), in place of the library's own.
    Text on a canvas (.embedded) keeps its look, so a drawing stays as it was laid out. */
 .editor :global(.bn-default-styles) {

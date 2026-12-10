@@ -8,6 +8,10 @@
 //! for the first item. A value keeps the type it was written in; when a property changes its type,
 //! values are converted when read (rules in [`shown`]) and only stored in the new type once someone
 //! edits them.
+//!
+//! A relation (DB-15, D-145) lives in a third map, `valueLinks`: one key `<propertyId>/<recordId>`
+//! per linked record, its value the time of linking, and only in the document of the owning record.
+//! The projection `record_link` answers both directions from there.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -26,6 +30,8 @@ use crate::error::CoreError;
 pub const VALUES: &str = "values";
 /// Map of a record document with the chosen options of multi-selects: `<propertyId>/<optionId>`.
 pub const VALUE_ITEMS: &str = "valueItems";
+/// Map of a record document with the links of relations: `<propertyId>/<recordId>` → time of linking.
+pub const VALUE_LINKS: &str = "valueLinks";
 
 /// A value as the frontend sends and receives it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -82,6 +88,11 @@ pub enum Value {
     Raw {
         text: String,
     },
+    /// The linked records of a relation (DB-15) in the order they were linked: sent to set them,
+    /// returned as the value before. Stored in `valueLinks`, never in `values` (D-145).
+    Relation {
+        v: Vec<String>,
+    },
 }
 
 impl Value {
@@ -98,6 +109,7 @@ impl Value {
             Value::Email { .. } => "email",
             Value::Phone { .. } => "phone",
             Value::Raw { .. } => "raw",
+            Value::Relation { .. } => "relation",
         }
     }
 
@@ -110,7 +122,7 @@ impl Value {
             | Value::Email { v }
             | Value::Phone { v }
             | Value::RichText { v, .. } => v.is_empty(),
-            Value::MultiSelect { v } => v.is_empty(),
+            Value::MultiSelect { v } | Value::Relation { v } => v.is_empty(),
             Value::Date { start, .. } => start.is_empty(),
             _ => false,
         }
@@ -349,6 +361,81 @@ fn items_of(txn: &impl ReadTxn, property_id: &str) -> Vec<String> {
     found
 }
 
+/// One link of a relation as stored in a record document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredLink {
+    pub property_id: String,
+    pub record_id: String,
+    /// When it was linked (ms): the order shown.
+    pub linked_at: i64,
+}
+
+fn linked_at(value: &Out) -> i64 {
+    match value {
+        Out::Any(Any::Number(Number::Float(ms))) if ms.is_finite() => *ms as i64,
+        Out::Any(Any::Number(Number::Int(ms))) => *ms,
+        _ => 0,
+    }
+}
+
+/// The links of a record document, by property and then in the order they were linked (ties by
+/// the linked record's id, so every device shows the same order).
+fn links_in(txn: &impl ReadTxn, property_id: Option<&str>) -> Vec<StoredLink> {
+    let Some(links) = txn.get_map(VALUE_LINKS) else {
+        return Vec::new();
+    };
+    let mut found: Vec<StoredLink> = links
+        .iter(txn)
+        .filter_map(|(key, value)| {
+            let (property, record) = key.split_once('/')?;
+            if property_id.is_some_and(|wanted| wanted != property) || record.is_empty() {
+                return None;
+            }
+            Some(StoredLink {
+                property_id: property.to_owned(),
+                record_id: record.to_owned(),
+                linked_at: linked_at(&value),
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| {
+        (&a.property_id, a.linked_at, &a.record_id).cmp(&(
+            &b.property_id,
+            b.linked_at,
+            &b.record_id,
+        ))
+    });
+    found
+}
+
+/// Links one record through a property at the given time, unless it is linked already (then it
+/// keeps its time). The reverse side of a two-way relation writes so into the owning records.
+pub fn link_one(txn: &mut TransactionMut, property_id: &str, record_id: &str, at: i64) {
+    let links: MapRef = txn.get_or_insert_map(VALUE_LINKS);
+    let key = format!("{property_id}/{record_id}");
+    if links.get(txn, &key).is_none() {
+        links.insert(txn, key, Any::Number(Number::Float(at as f64)));
+    }
+}
+
+/// The time for the next link after the latest one `last`: now, or later if that is not after it.
+pub(crate) fn next_link_time(last: Option<i64>) -> i64 {
+    let now = crate::db::now_ms();
+    last.map_or(now, |last| now.max(last.saturating_add(1)))
+}
+
+/// Takes back the link to one record through a property.
+pub fn unlink_one(txn: &mut TransactionMut, property_id: &str, record_id: &str) {
+    if let Some(links) = txn.get_map(VALUE_LINKS) {
+        links.remove(txn, &format!("{property_id}/{record_id}"));
+    }
+}
+
+/// The links of a record document (D-145).
+pub fn stored_links(doc: &Doc) -> Vec<StoredLink> {
+    links_in(&doc.transact(), None)
+}
+
 /// One value as stored; a single value wins over items the property may still have from another
 /// device (either is fine as long as all devices decide alike; nothing is removed by reading).
 fn read_one(txn: &impl ReadTxn, property_id: &str) -> Option<Value> {
@@ -358,6 +445,13 @@ fn read_one(txn: &impl ReadTxn, property_id: &str) -> Option<Value> {
         .or_else(|| {
             let v = items_of(txn, property_id);
             (!v.is_empty()).then_some(Value::MultiSelect { v })
+        })
+        .or_else(|| {
+            let v: Vec<String> = links_in(txn, Some(property_id))
+                .into_iter()
+                .map(|link| link.record_id)
+                .collect();
+            (!v.is_empty()).then_some(Value::Relation { v })
         })
 }
 
@@ -424,6 +518,7 @@ fn single_any(value: &Value) -> Result<Any, CoreError> {
         Value::Text { .. }
         | Value::RichText { .. }
         | Value::MultiSelect { .. }
+        | Value::Relation { .. }
         | Value::Raw { .. } => {
             return Err(CoreError::InvalidUpdate(format!(
                 "{} is not a single value",
@@ -458,8 +553,9 @@ pub(crate) fn write(
     for added in wanted.iter().filter(|item| !current.contains(item)) {
         items.insert(txn, key(added), true);
     }
+    write_links(txn, property_id, value)?;
     match value {
-        None | Some(Value::MultiSelect { .. }) => {
+        None | Some(Value::MultiSelect { .. }) | Some(Value::Relation { .. }) => {
             values.remove(txn, property_id);
         }
         Some(Value::Raw { .. }) => {
@@ -479,6 +575,43 @@ pub(crate) fn write(
         }
     }
     Ok(previous)
+}
+
+/// Sets the links of a relation to exactly the records of `value` (none for anything but a
+/// relation): links that stay keep their time, new ones are linked now in the order given.
+fn write_links(
+    txn: &mut TransactionMut,
+    property_id: &str,
+    value: Option<&Value>,
+) -> Result<(), CoreError> {
+    let links: MapRef = txn.get_or_insert_map(VALUE_LINKS);
+    let stored = links_in(txn, Some(property_id));
+    let last = stored.iter().map(|link| link.linked_at).max();
+    let current: Vec<String> = stored.into_iter().map(|link| link.record_id).collect();
+    let mut wanted: Vec<&str> = Vec::new();
+    if let Some(Value::Relation { v }) = value {
+        for id in v {
+            if id.is_empty() || id.contains('/') {
+                return Err(CoreError::InvalidUpdate(format!("not a record id: {id}")));
+            }
+            if !wanted.contains(&id.as_str()) {
+                wanted.push(id);
+            }
+        }
+    }
+    let key = |record: &str| format!("{property_id}/{record}");
+    for gone in current.iter().filter(|id| !wanted.contains(&id.as_str())) {
+        links.remove(txn, &key(gone));
+    }
+    let added = wanted
+        .iter()
+        .filter(|id| !current.iter().any(|known| known == *id));
+    // One millisecond apart, so records linked together keep the order they were sent in, and
+    // after every link there is: a clock behind or links just made never put new ones first.
+    for (at, id) in (next_link_time(last)..).zip(added) {
+        links.insert(txn, key(id), Any::Number(Number::Float(at as f64)));
+    }
+    Ok(())
 }
 
 /// Writes a text, changing only what differs; returns it.
@@ -564,6 +697,7 @@ fn sort_columns(value: &Value) -> (Option<f64>, Option<&str>, &[String]) {
         Value::Date { start, .. } => (date_ms(start), Some(start), &[]),
         Value::Checkbox { v } => (Some(if *v { 1.0 } else { 0.0 }), None, &[]),
         Value::Raw { text } => (None, Some(text), &[]),
+        Value::Relation { .. } => (None, None, &[]),
     }
 }
 
@@ -578,6 +712,29 @@ fn store_items(
             "INSERT INTO record_item (record_id, property_id, item) VALUES (?1, ?2, ?3)",
         )?
         .execute(params![record_id, property_id, item])?;
+    }
+    Ok(())
+}
+
+/// Writes the projection rows of one record's links (D-145).
+pub(crate) fn store_links(
+    conn: &Connection,
+    record_id: &str,
+    links: &[StoredLink],
+) -> Result<(), CoreError> {
+    conn.prepare_cached("DELETE FROM record_link WHERE from_record = ?1")?
+        .execute([record_id])?;
+    for link in links {
+        conn.prepare_cached(
+            "INSERT OR REPLACE INTO record_link (from_record, property_id, to_record, linked_at)
+             VALUES (?1, ?2, ?3, ?4)",
+        )?
+        .execute(params![
+            record_id,
+            link.property_id,
+            link.record_id,
+            link.linked_at
+        ])?;
     }
     Ok(())
 }
@@ -726,6 +883,7 @@ pub fn as_text(value: &Value, property: &PropertyInfo) -> String {
         },
         Value::Checkbox { v } => if *v { "✓" } else { "✗" }.to_owned(),
         Value::Raw { text } => text.clone(),
+        Value::Relation { v } => v.join(", "),
     }
 }
 

@@ -9,6 +9,8 @@ import { switchAndReload } from "../features/settings/switching";
 import type { Welcome } from "../features/settings/useWelcome";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
 import { useI18n } from "../i18n/I18nProvider";
+import { mainShortcut } from "../ui/shortcutBindings";
+import { useShortcutText } from "../ui/useShortcutText";
 import classes from "./Layout.module.css";
 import { PRODUCT_NAME } from "./product";
 
@@ -16,6 +18,7 @@ export function WelcomeView({ welcome }: { welcome: Welcome }) {
   const { t } = useI18n();
   const workspace = useWorkspace();
   const data = useDataActions();
+  const settingsKeys = useShortcutText()(mainShortcut("settings"));
   const [error, setError] = useState<string | null>(null);
 
   const start = async () => {
@@ -33,7 +36,9 @@ export function WelcomeView({ welcome }: { welcome: Welcome }) {
         <Stack gap={2}>
           <Text size="sm">{t("welcome.location", { path: welcome.location })}</Text>
           <Text className={classes.muted} size="sm">
-            {t("welcome.locationHint")}
+            {settingsKeys
+              ? t("welcome.locationHint", { keys: settingsKeys })
+              : t("welcome.locationHintPlain")}
           </Text>
         </Stack>
       )}

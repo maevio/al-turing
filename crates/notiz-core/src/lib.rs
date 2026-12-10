@@ -42,6 +42,7 @@ pub mod search_text;
 pub mod settings;
 pub mod snapshot;
 pub mod sort_key;
+pub mod tags;
 pub mod text_order;
 pub mod update_log;
 pub mod versioner;

@@ -154,6 +154,12 @@ Versions of dependencies are those checked when a decision was taken. Measuremen
 | D-141 | Design after the brand image (M38-1) | accepted |
 | D-142 | Public source release (M39) | partly superseded by D-143 |
 | D-143 | License GPL-3.0-only, trademark rules and contributor agreement (M39-5) | accepted |
+| D-144 | Feature review III: tags, read-only pages, printing, archive (M40) | accepted |
+| D-145 | Relations between records (M41) | accepted |
+| D-146 | The app on Windows (M42) | accepted |
+| D-147 | HTML export (M43) | accepted |
+| D-148 | Saved searches (M44) | accepted |
+| D-149 | Custom keyboard shortcuts (M45) | accepted |
 
 ---
 
@@ -439,6 +445,13 @@ checkout when one exists (`scripts/toolcache.mjs`); otherwise, and always in CI,
 **Consequences:** Windows and Linux builds are tested once the repository is on GitHub (RISKS R-04).
 **Addendum:** Development happens in a private repository whose CI runs on all three platforms; the public source
 repository receives clean exports (D-142).
+**Addendum (CI runner for macOS):** the check on macOS runs on GitHub's Intel runner (`macos-26-intel`) instead of
+`macos-latest`. For days the Apple Silicon runners took no job (“not acquired … even after multiple attempts”, with
+GitHub's notice of capacity constraints for macOS arm64), so every run failed on macOS while all other jobs passed. The
+Intel runner has more memory (14 GB instead of 7 GB) for the Rust build. Alternatives: waiting for capacity (no
+check until then), a macOS job that may fail without failing the run (a real macOS error would go unnoticed).
+Consequences: the code is checked on Intel in CI and on Apple Silicon locally before every commit; once GitHub retires
+its Intel images, the check goes back to `macos-latest`. The release build (`release.yml`) stays on `macos-latest`.
 
 ## D-24 Code signing and automatic updates: not yet
 
@@ -3406,3 +3419,594 @@ can still be licensed under other terms.
   it, the DMG build fails at that step; the license would then have to reach the DMG another way.
 - The public export carries `LICENSE`, `CLA.md`, `TRADEMARKS.md` and the pull request template like every other tracked
   file (D-142).
+
+## D-144 Feature review III: tags, read-only pages, printing, archive (M40)
+
+**Context (M40-1):** after M36 to M39, a third review round under the rules of D-134 – only open-source programs, only
+their public documentation, only ideas – this time on organising, protecting and passing on pages. The inventory of the
+requirements also showed that paragraph alignment (ED-21) already exists through the editor's formatting toolbar.
+
+**Decision:** milestone M40, ordered by everyday benefit and effort:
+- **Page tags (NAV-22; M40-2 storage and interface, M40-3 search and exchange):** tags on whole pages of every kind, in
+  addition to the paragraph markers (NAV-20).
+  - *Storage:* two maps of the workspace document: `tagDefs` (ID → name, colour, creation and deletion time) and
+    `pageTags` (`<pageId>:<tagId>` → time of tagging). Names are unique regardless of case and spacing; renaming changes
+    one entry.
+  - *Interface:* a row of tags below the page title, a field with suggestions to add one, and an overview of all tags
+    with the number of their pages, where a tag is renamed, coloured or removed. Removing asks first and leaves the
+    pages untouched. The colours are those of the options of a select property, so a tag looks like such an option.
+  - *Search and exchange:* `tag:name` and `-tag:name` in the search and a tag among the filters; a search for a tag
+    alone lists its pages. The archive export carries both maps like the markers. The Markdown export writes the tags
+    of a page as front matter (`tags:`), and the Markdown archive import reads them back. Duplicating a page copies its
+    tags, the trash keeps them, and deleting a page for good removes its assignments.
+- **Read-only pages (ED-40, M40-4):** a page can be protected against accidental changes from its menu. While it is
+  protected, its content and title cannot be changed; a badge in the header offers “Edit temporarily”, which lasts until
+  the page is left, and the menu lifts the protection for good. A field `readOnly` of the page entry; block pages and
+  canvases first, collections later.
+- **Print and PDF (IO-14, M40-5):** a block page is printed through the system's print dialog, which also saves PDFs,
+  with a print layout of its own: title and content only, dark text on white, no controls. Subtrees, canvases and
+  collections follow later.
+- **Archive (NAV-27, M40-6):** archiving a page takes it and its subpages out of the page tree, the favourites, quick
+  open, the link suggestions and the default search. A list “Archive” shows them, and a filter in the search includes
+  them. Links, backlinks and the history still lead to an archived page, which says that it is archived and offers to
+  bring it back. A field `archivedAt` of the page entry; nothing is deleted.
+- **Superscript and subscript (ED-19, M40-7):** two text styles with buttons in the formatting toolbar. Pasted and
+  imported `<sup>` and `<sub>` keep them, and the Markdown export writes them as these HTML elements, which Markdown
+  allows.
+- **Not in M40:** HTML export (IO-13), because it needs embedded attachments and printing covers passing a page on
+  first; saved searches (SR-12), until daily use shows how the search filters are used; a table of contents inside the
+  text (ED-34), because the outline beside the page (NAV-17) covers it.
+
+**Reasons:**
+- Tags are the usual way to order notes across the tree in comparable programs and the largest open *should*
+  requirement. One map entry per assignment merges cleanly when two devices tag the same page differently (later sync,
+  OFF-08); a list in a field of the page would keep only one side.
+- Read-only pages and the archive protect and tidy up without deleting anything.
+- Printing, with PDF from the same dialog, is the simplest way to pass a page on and needs no new dependency: the shell
+  already offers printing the web view.
+- Everything stays local and opens no network connection.
+
+**Alternatives:**
+- Tags as a list in a field of the page entry: simpler, but concurrent changes lose one side. Rejected.
+- Reusing the paragraph markers as page tags: markers belong to paragraphs and can be ticked off; one concept for both
+  would make both harder to understand. Rejected.
+- A query language with wildcards for tags: suggestions while typing find a tag faster. Rejected.
+- Inheritable labels with values: too much machinery for a calm interface. Rejected.
+- The archive as a section at the end of the page tree: the tree would stay crowded. A list of its own keeps it calm.
+- Protection with a password: that belongs to protected areas (OFF-10), a later milestone.
+
+**Consequences:**
+- Roadmap M40; the details of each task follow as addenda in this section.
+- New maps of the workspace document and new fields of page entries travel through the archive export and import
+  without a new format version, because the import restores every map of the workspace and every field of a page
+  (format 4); EXPORT_FORMAT.md names them.
+- ED-21 is fulfilled; the requirement stays as it is.
+
+**Addendum (M40-2): page tags.**
+- **Model** (`features/workspace/tags.ts`): names are trimmed, inner spaces become one, at most 60 characters; two names
+  are the same tag regardless of case and Unicode form. A new tag gets an ID derived from its name (FNV-1a, 64 bits), so
+  two devices that create the same tag at the same time make one entry; if that ID is taken (the tag was renamed or
+  deleted since), a random one. New tags are grey: colour is a choice, not a default, which keeps the head of a page
+  calm.
+- **Deleting** is a note (`deletedAt`) like with the markers: the assignments stay, the overview lists deleted tags,
+  and restoring brings them back with their pages. A new tag with the name of a deleted one is a new tag; the old one
+  can then only come back after a rename. Deleting a page for good removes its assignments; deleted tags keep theirs.
+- **Undo:** tagging and untagging a page are steps of the page tree's undo, each a step of its own; renaming, colours
+  and deleting tags are not, because the overview offers their way back itself.
+- **Interface:** the tag button stands in the bar above pages, collections and canvases, next to the favourite star;
+  records and templates have none. The row below the title appears only when the page has tags; a click on a tag opens
+  the overview at that tag, the cross takes it off the page. The picker is the component library's tag field: a name
+  that exists in another case is not added twice, a comma separates names.
+- **Overview** (`view:tags`): an app view like the marker overview, in the sidebar after the markers and in the command
+  palette. The markers now use a highlighter symbol, so two neighbouring entries no longer share a symbol.
+- **Not yet:** tags of templates passing to new pages, merging two tags, and tags in search and exchange (M40-3).
+
+**Addendum (M40-3): tags in search, export and import.**
+- **Search:** `tag:Name` and `-tag:Name` (in quotes for names with spaces) are taken out of the input in the frontend
+  (`searchInput.ts`, `splitTags`, by the same reading rules as the rest, so a `tag:` inside a phrase stays text); names
+  compare regardless of case. While a `tag:` is typed last, it stands for every tag whose name starts like it, like the
+  last word does. A fourth filter “Tag” appears once tags exist. The frontend turns the tags into the pages carrying them
+  and sends those (`onlyPages`, `exceptPages`), because the tags live in the workspace document it holds: the core needs
+  no projection of tags and no migration. A record counts where its collection stands, as with the other filters. Tags
+  without words list the tagged pages (not records), the last changed first; words to leave out still count. `#Name`
+  stays the marker search, which the tags narrow too.
+- **Markdown export:** front matter `tags:` above the title as a list, every name in double quotes, so that no name is
+  read as a number, a list or a comment; sorted by name, deleted tags out. A CSV file has no place for a collection's
+  tags.
+- **Imports:** the Markdown archive import (core, `import/front_matter.rs`) and the file import of `.md` files
+  (frontend, `frontMatter.ts`) read front matter by the same rules: a list below `tags:`, a list in brackets or names
+  separated by commas; a `#` in front is dropped. Other fields have no place on a page and stay as a YAML code block at
+  its start, so nothing is lost. Lines that do not look like YAML make no front matter: a paragraph between two rules
+  stays text. A row of a table has no tags; its front matter stays a code block in full. The `.enex` import gives the
+  page of a note its tags instead of the line “Tags: …”; only a single part taken into an open page keeps the line.
+  Tags come in grey; a tag of the same name that is not deleted is used, a new one gets the ID the frontend would derive
+  (`notiz-core/src/tags.rs`). The archive import writes them in its one transaction with the pages.
+- **Alternatives:** a projection `page_tag` in SQLite with the filter in SQL – a second copy of the tags and a
+  migration, for a filter whose page lists stay small (rejected for now). Dropping the other front matter fields – loses
+  what the user wrote (rejected).
+
+**Addendum (M40-4): read-only pages.**
+- **Storage:** `readOnly: true` in the page entry of the tree; lifting the protection removes the field. Like a
+  favourite, the protection is no change of the page: `updatedAt` stays, so the page keeps its place among the recently
+  changed ones. The archive export carries the field like every field of the entry; duplicates and pages made from a
+  template start unprotected, and a template itself cannot be protected.
+- **Editor:** the editor library's read-only switch for a feature (`setReadOnly` with a key of its own) stops typing,
+  pasting, dropping and the block handle without rebuilding the editor. Rebuilding it – what the library does when its
+  `editable` property changes – would end the page's undo history, because the undo manager stops listening when the
+  view is taken down. A filter in the editor (`pageLock.ts`) holds back every change of the blocks that does not come
+  from the page's document, so a control drawn before the protection came, or an action on the page, cannot change it
+  either; changes from the document (a version restored elsewhere, another device) still show. Undo and redo act on the
+  document past the editor and are switched off while the page is protected. Controls inside blocks follow the switch
+  through a hook (`useEditable`), the language choice of a code block through a listener.
+- **Temporarily editable:** a state of the open view only. It ends when the page is left (it is no longer the active
+  view) and when the protection is switched on again; the stored field does not change.
+- **Blocked while protected:** text and title (renaming in the tree too), the cover, restoring a version or a single
+  block, the paragraph markers and their ticks, ticking them off in the marker overview, linking a mention into the page
+  from another page's backlinks, splitting the page, inserting a template and importing into it. On a canvas: the
+  drawing library's view mode, without pens, text containers, background change, and dropped or pasted files.
+- **Still allowed:** reading, searching, copying, opening links, tags, favourites, moving in the tree, the trash,
+  naming a version, the export.
+- **Alternatives:** the editor's `editable` property – loses the undo history at every switch (rejected). A protection
+  that also covers the subpages – one switch would freeze a whole branch without showing it on each page (rejected for
+  now).
+- **Not yet:** collections and records.
+
+**Addendum (M40-5): print and PDF.**
+- **Way:** the webview prints: `window.print()` opens the system's print dialog, which also saves PDFs and offers paper
+  and margins. On macOS the app shell answers `window.print()` with the webview's print operation (permission
+  `core:webview:allow-print`); on Windows and Linux the webview prints by itself. No PDF library and no PDF writer of
+  its own.
+- **Print sheet:** a sheet beside the app's root (`features/editor/print/`), laid out from the page's document with the
+  read view's renderer (`staticBlocks.tsx`, D-88): the editor library's HTML per block and the app's components for
+  page links, dates, formulas, files and pictures. Pictures load at once instead of near the visible part, KaTeX loads
+  before the sheet, and the dialog opens once every picture has come or failed (at most ten seconds). The document is
+  read once and released again at once.
+- **Print layout:** while there is a sheet (`html[data-printing]`), `@media print` leaves out everything else. The
+  sheet carries the light colours of the library and of the app, so it prints dark on white in dark mode too; code
+  stands framed instead of on the dark plate; the buttons of files and content buttons are left out; a heading stays
+  with the next block, and pictures, code, formulas and table rows are not split. Margins of 18 × 16 mm through
+  `@page`.
+- **Lifetime:** the sheet stays until the next print. On macOS the print panel runs beside the page and nothing says
+  when it is done; a sheet taken away too early would print the app instead.
+- **Entry points:** ⌘P (Ctrl+P) on an open block page, “Print …” in a page's menu in the sidebar (also for a page that
+  is not open), “Print page …” in the command palette.
+- **Alternatives:** printing the editor itself with print styles – it sits in scroll areas of fixed height, a very large
+  page shows only some of its blocks (the read view, D-88), and every control of the editor would have to be hidden
+  (rejected). A PDF export written by the core – a layout of its own for every kind of block, while the system's
+  dialog saves PDFs (rejected). A print preview inside the app – the system's dialog has one (rejected).
+- **Not yet:** subtrees, canvases and collections (IO-14, BH-CV-09), headers and footers with page numbers.
+
+**Addendum (M40-6): archive.**
+- **Model:** a field `archivedAt` of the page entry, set on the page that is archived; its subpages lie in the archive
+  with it without a field of their own. Archiving and bringing back are no change of the page (like a favourite):
+  `updatedAt` stays, and each is a step of its own in the tree's undo. Templates have no place in the tree and cannot
+  be archived. Nothing is deleted; the lossless export carries the field like every field of a page entry, and the
+  Markdown export writes archived pages like all others.
+- **Left out:** the page tree, the favourites (the pin stays and shows again once the page is back), quick open and the
+  recently opened pages, the link suggestions of `[[` (with the records of an archived collection), the default search
+  (the frontend names the pages in the archive to the core as pages to leave out, so records of an archived collection
+  stay out too), the overview of marked paragraphs, the tags overview and its counts. Schedules of record templates of
+  an archived collection rest like those of a collection in the trash; a scheduled page whose place is archived goes to
+  the top, and a new daily note starts a new journal when the old one is archived.
+- **Still there:** links, backlinks, the history of the opened pages, deep links and open tabs lead to an archived page.
+  A band above it says that it is archived – for a subpage, with which page – and brings that page back with
+  everything below it. The tree's positions count only the siblings the tree shows, so dropping and inserting next to
+  an archived page land where the tree shows them.
+- **Archive list:** “Archive (n)” at the foot of the sidebar, shown once something is archived, and “Open archive” in
+  the command palette list the archived pages, the latest first, with the date and the number of subpages, to open or
+  to bring back. A page archived before its parent lies in the archive with the parent and is listed on its own again
+  once the parent is back.
+- **Search:** a filter “Include the archive”, shown once something is archived, searches the archive too; a search in a
+  page that lies in the archive includes it by itself.
+- **Trash:** an archived page moved to the trash is in the trash, not in the archive; restored, it goes back to its old
+  place, into the archive if that is where it was. Duplicating copies the subpages the tree shows; an archived page is
+  duplicated after it is back.
+- **Alternatives:** archived pages greyed out at the end of the tree – the tree would stay crowded (rejected, see
+  above). An archive as a page of its own that archived pages move below – their place in the tree would be lost and
+  links into the subtree would change their path (rejected). An `archived_at` column in the core's page table – a
+  migration for a filter the frontend can name (rejected for now).
+
+**Addendum (M40-7): superscript and subscript.**
+- **Model:** two text styles `superscript` and `subscript` of the editor's schema, each a mark without a value like
+  bold or underline. They are stored like every text style, so the lossless export carries them as they are.
+- **Toolbar:** two buttons after strikethrough in the formatting toolbar, which otherwise stays the library's own. Text
+  is either raised or lowered: turning one on takes the other away. No keyboard shortcut – the usual ones are taken
+  (⌘, opens the settings, ⌘+ zooms).
+- **Paste and import:** `<sup>` and `<sub>` and the CSS `vertical-align: super` and `sub` that word processors and web
+  pages write become these styles, in pasted HTML as in the document import.
+- **Markdown:** Markdown has no syntax for them; the export writes `<sup>` and `<sub>`, which Markdown allows, as it
+  already writes `<u>` for underline. The Markdown import reads these three tags back as formatting instead of
+  keeping only their text, so the export comes back as it went out; a tag left open ends with its block, as in HTML.
+- **Line height:** raised and lowered text takes no extra height, so a line with a footnote mark keeps its spacing.
+- **Alternatives:** superscript and subscript as Unicode characters (² ₂) typed in place – only digits and a few letters
+  exist, and the search would no longer find “H2O” (rejected). Exclusion of the two marks in the editor's schema –
+  stored text that carries both could no longer fit the schema (rejected; the toolbar keeps them apart instead).
+
+**Addendum (M40-8): review.**
+- **Archive:** events of a collection in the archive leave the calendar and the upcoming list as well, like its
+  schedules; calendar files are never archived.
+- **Tags in the search:** `-tag:Name` alone lists every page of the tree without that tag, untagged ones included.
+- **Front matter:** a block between two `---` lines counts only if it holds at least one `key:` field, so two dividers
+  with nothing or a list between them stay dividers (core and frontend alike).
+- **Markdown export:** `<u>`, `<sup>` and `<sub>` stand outside the emphasis markers (`mc<sup>**2**</sup>`); inside a
+  word, `**` before `<` would be no emphasis and come back as asterisks.
+- **Tag styles:** spacing through the space tokens.
+
+## D-145 Relations between records (M41)
+
+**Context (M41-1):** relations (DB-15) are the largest open *should* requirement among the collections. D-137 and D-144
+left them for a milestone of their own, because they touch storage, copies, export and the later sync. The design of
+the collections (DATABASES.md §2, §4, §5) already fixed the outline: a relation is a set, stored once on the owning
+side, and the reverse direction comes from a projection.
+
+**Decision:** milestone M41:
+- **Property type `relation`:** links records of a collection to records of a target collection, which may be the same
+  one. Configuration: `target` (ID of the target collection). A two-way relation has a second property in the target
+  collection: the owning property names it in `reverse`, the reverse property names the owning one in `reverseOf` and
+  the owning collection in `target`.
+- **Storage (M41-2):** only on the owning side, in a top-level map `valueLinks` of the record document: key
+  `<propertyId>/<recordId>`, value the time of linking in milliseconds. Records are shown in the order they were linked
+  (ties by ID). Nothing is written into the linked records.
+- **Projection (M41-2):** table `record_link (from_record, property_id, to_record, linked_at)` with an index for the
+  reverse direction (migration 0017), maintained with the other values of a record and rebuilt from the documents.
+- **Reading (M41-2):** rows of a view and of a record page carry `links`: per relation property the linked records
+  with ID, title and icon. The reverse property lists the records of the owning collection that link to the record.
+  Records in the trash, and the records of a collection in the trash, are left out and come back with them; a record
+  deleted for good leaves an entry in the document that shows nothing.
+- **Writing (M41-2, M41-4):** `set_record_value` with `{ "t": "relation", "v": [ids] }`; only records of the target
+  collection are accepted. Writing through the reverse property changes the documents of the owning records, all in one
+  transaction. The previous value comes back for undo, as with every value.
+- **Interface (M41-3, M41-4):** “Relation” among the property types: choosing the target collection, and whether the
+  relation also shows there (two-way, with a name for the property there). Cells, cards and the record page show the
+  linked records as chips; a click opens the record. Editing opens a list with a search over the target collection;
+  linked records stand first and can be removed.
+- **Filters (M41-3):** “is empty”, “is not empty”, “contains” and “does not contain” (the titles of the linked records).
+  Sorting, grouping, boards and footer calculations do not use relations.
+- **Schema:** a relation keeps its type, and no other type becomes a relation: no conversion would keep the meaning,
+  and refusing it rewrites nothing (DB-33). Deleting the owning property hides the values of the reverse property too;
+  restoring brings both back. Deleting the reverse property only removes the view from the other side.
+- **Copies and exchange (M41-5):** duplicating a collection points links between its own records to the copies; links
+  to other collections stay, and the copy has no reverse property in another collection (one-way). The archive export
+  carries `valueLinks` like every map and keeps IDs, so links survive. CSV export (also inside the Markdown export)
+  writes the titles of the linked records separated by commas; the CSV import keeps such a column as text.
+- **Not in M41:** rollups (DB-16, *could*), relations in the CSV import, and links from ordinary pages to records as
+  values (page links in the text exist).
+
+**Reasons:**
+- One entry per link merges cleanly when two devices link different records at the same time (later sync, OFF-08):
+  additions win, as with multi-selects (DATABASES.md §9). A map at the top level never has to be created, so this holds
+  for the first link too.
+- A map of its own beside `valueItems`: those keys are option IDs, and a later reading or type change must never take a
+  record ID for an option.
+- Storing a link once means the two directions can never disagree; the projection answers the reverse direction as
+  fast as the forward one.
+- The time of linking gives a stable, understandable order without a sort key that would need coordinating between
+  devices.
+- Refusing type changes to and from relations is the safest choice: a list of record IDs has no sensible meaning as
+  text, number or option, and the reverse is just as unclear.
+
+**Alternatives:**
+- Storing a link on both sides: two writes per link that can drift apart under sync. Rejected.
+- Links in `valueItems`: mixes record IDs with option IDs. Rejected.
+- A sort key per link for a manual order: not needed yet; the time of linking can be complemented by one later.
+- A separate property type for the reverse direction: it behaves like a relation in every view, so one type with
+  `reverseOf` keeps the interface and the code smaller.
+- Rollups in the same milestone: a *could* requirement; relations first have to prove themselves in daily use.
+
+**Consequences:**
+- Roadmap M41; the details of each task follow as addenda in this section.
+- DATABASES.md §3 to §5 describe `valueLinks` and `record_link`; EXPORT_FORMAT.md names the map. The archive format
+  needs no new version, because it already carries every map of a record document.
+- New tests in the data-safety catalogue for writing, projecting and undoing links (TESTING.md).
+
+**Addendum (M41-2): relation values in the core.**
+- **Value:** `{ "t": "relation", "v": [ids] }` (`Value::Relation`) only travels between interface and core: it sets the
+  links of a property and comes back as the value before. Reading a record document never turns links into a value of
+  `values`; the rows carry them as `links` with ID, title and icon (`collection/links.rs`).
+- **Writing:** links that stay keep their time; new ones are linked now, one millisecond apart in the order sent, so a
+  set of new links keeps its order. Undoing a removal links the record again at the end. A record ID that is empty or
+  contains `/` is refused, so the key of a link stays unambiguous.
+- **Checks:** a relation property takes only relation values and other properties none; a newly linked record must be
+  a record (not a template) of the target collection. Links that stay are not checked again, so undo still works after
+  a linked record was deleted for good. A relation property must be projected before values are written to it, so the
+  interface refreshes the schema projection after adding one, as it does after a type change.
+- **Hidden records:** the forward direction shows only records of the target collection, the reverse direction only
+  records of the owning collection; records in the trash and every record of a collection outside the visible tree
+  (in the trash or below a page there, or no longer in the tree) are left out, as in the search.
+- **Rebuilding:** `record_link` is emptied and filled again with the other projections of collections; a record that
+  is no record any more (deleted for good) loses its rows as owner. Migration 0017 adds the table; earlier
+  workspaces have no links, so nothing is read again. The example database of schema version 17 covers DS-T08.
+
+**Addendum (M41-3): relations in the interface.**
+- **Adding:** “Relation” is the last of the types offered for a new property; a second field then picks the
+  collection it links to among the collections of the page tree (archived ones included, templates not), the own one
+  marked “this collection”. The property and its `target` are written in one step; the interface then saves the
+  collection document and refreshes the schema projection, so links can follow at once, and shows an error below the
+  fields if that fails. The type of a relation is shown but cannot be changed; its settings name the linked collection
+  or say that it is in the trash or gone.
+- **Cell:** the linked records as chips in the order they were linked; a click opens the record as a page. A button
+  after the chips opens a list of the target collection's records by title, at most 50 at a time, with a search on the
+  title (every word, without regard to case and accents, like the search of a view). Without a search the records
+  linked when the list opened come first and keep their place while clicking; a click links or unlinks. In a table
+  row the chips are cut off rather than the button; the record page wraps them.
+- **Links the interface does not show stay:** the interface sends the linked records it shows. Writing a relation, the
+  core keeps links to records it cannot show (in the trash, in a collection outside the visible tree, deleted for good)
+  even when the value leaves them out; the value before still names them, so undo brings back all of it. A record
+  restored from the trash comes back with its links.
+- **Elsewhere:** cards and lists show the titles as chips. Filters offer the four conditions of D-145; clicking a
+  column header, the sort panel and footer calculations leave relations out, and grouping and boards never took them.
+  The CSV import offers no relation as the target of a column and does not map a column to one by its name.
+- **Web mode:** the stand-in backend of the UI tests follows the same rules (`src/test/fakeRelations.ts`).
+
+**Reasons:** sending every linked ID to the interface only to send it back would put records into every row that the
+row never shows, and a forgotten one would delete a link; keeping hidden links in the core makes the safe behaviour
+the only one. A list that keeps its order while clicking does not move the next record away from the pointer.
+
+**Alternatives:** a second command that adds or removes single links (more surface for the same result, and undo
+would need its own inverse); hiding links to records in the trash from the value before (undo would then drop them).
+
+**Addendum (M41-4): two-way relations.**
+- **Showing the other side:** adding a relation, a box “Also show in …” adds a reverse property in the target
+  collection, under the name in the field beside it; without a name it takes the title of the owning collection, or
+  within one collection the relation's own name marked as its reverse side. An existing one-way relation offers “Show
+  there too” in its settings. The interface saves the owning property first, then adds the reverse property to the
+  target's document, saves it and refreshes its schema projection, and only then writes `reverse` on the owning
+  property; within one collection both are written in one step.
+- **Settings:** the owning property says whether and under which name it shows in its target, read from the target's
+  document: a reverse property deleted there counts as gone, and “Show there too” comes back. The reverse property
+  says whose links it shows.
+- **Writing from the reverse side:** the value names records of the owning collection. The core adds or removes the
+  link `<owning property>/<record>` in the document of each owning record that changes, all in one transaction; every
+  changed record is projected again and its search entry refreshed. New links get the current time, one millisecond
+  apart in the order sent. As on the owning side, owning records the interface cannot show keep their links. The value
+  before lists every owning record that linked before, so undo brings them back, at the end of their lists.
+- **Refused:** a reverse value when the owning property is gone, deleted, no relation, itself a reverse property or
+  points to another collection; records that are not records of the owning collection.
+- **Web mode:** the stand-in backend of the UI tests follows the same rules.
+
+**Reasons:** the reverse property has no links of its own, so the two directions cannot disagree (D-145); writing
+through it is a change to the owning records and belongs in one transaction with them. The order of the steps leaves
+at worst a working reverse property that the owning property does not name yet (the core goes by `reverseOf`), never
+an owning property naming a reverse property that does not exist. Reading the target's document for the settings
+shows what is there instead of what was once written.
+
+**Alternatives:** writing `reverse` first (an interruption would leave a name pointing nowhere); clearing `reverse`
+when the reverse property is deleted (a write into another collection's document for a step that can be undone
+there); a separate command for reverse links (the value of the reverse property already says what to link).
+
+**Addendum (M41-5): copies and exchange.**
+- **Copying a record:** a copy of a record or template, and a record made from a template, takes the links along with
+  their times, so it links the same records in the same order.
+- **Duplicating a collection:** the core first decides which records are copied, then writes them. Links of a
+  relation within the collection point to the copies; a link to a record that was not copied (it is in the trash) is
+  left out; links into other collections stay as they are. The copy of the collection document points the `target`
+  of such relations at the copy, removes `reverse` from relations into other collections (the copy is one-way there)
+  and leaves out reverse properties of relations owned by another collection: they would show the original's links,
+  never the copy's. Views go by the properties in use, so a filter or sort on one of those does nothing.
+- **Property IDs stay** in a duplicate, so the reverse side of a two-way relation counts only records of its owning
+  collection, when reading as before and now when writing too: writing it never touches a duplicate's links, and the
+  value before does not name them.
+- **Collections duplicated together** (a page with its subpages): a relation between two of them keeps pointing at
+  the original target, with its links.
+- **Exports:** the CSV export of a view and the CSV inside the Markdown export write the titles of the linked records
+  the view can show, separated by commas, a comma within a title marked as in multi-selects; each record page of the
+  Markdown export lists them the same way below its title. The CSV import keeps such a column as text.
+- **Archive:** the archive carries `valueLinks` like every map of a record document and keeps IDs, so links and
+  two-way relations come back unchanged.
+
+**Reasons:** a duplicate is meant to work like the original, so links among its own records must stay among its own
+records; links into another collection describe the records copied and stay true. Leaving out a reverse property that
+could never show anything is clearer than copying an empty column. Titles are what a spreadsheet reader can use.
+
+**Alternatives:** pointing relations between collections duplicated together at the copies (needs one mapping
+across several copies of collections, each its own step; possible later); copying foreign reverse properties as
+deleted (they would offer a property that never shows anything); IDs in the CSV export (unreadable, and the import
+could not use them either).
+
+**Addendum (M41-6): review.**
+- **Templates:** no record links to a record template, so its page leaves out the reverse side of a relation and the
+  core refuses to write it there; such a link would show on neither side and never be taken out again.
+- **Order of links:** a new link gets a time after every link the property already has (on the reverse side, after
+  every link to the record), at least one millisecond apart, so links made right after others, or with a clock
+  behind, never come before them.
+- **Quick clicks:** the picker keeps the records it sent until the last save on its way is done, so each click builds
+  on the one before even while earlier saves are still running.
+- **Reading:** a view works out the scopes of its relations once and uses them for its filters, its count and the
+  links of its rows.
+
+## D-146 The app on Windows (M42)
+
+**Context:** the app is built and checked mostly on macOS, where it runs in the system's WebKit view. On Windows it runs
+in WebView2, which is Chromium and in several ways still behaves like a browser; Windows also draws scroll bars, fonts
+and windows its own way. On Windows the app looked less finished than on macOS, and some things worked less well. The
+layout itself is the same in both engines (screenshots in Chromium and WebKit side by side); the differences come from
+the system and the webview.
+
+**Decision:** milestone M42:
+- **Scroll bars:** Windows uses the webview's Fluent overlay scroll bars (`scrollBarStyle: "fluentOverlay"` in
+  `src-tauri/tauri.windows.conf.json`): thin, over the content, hidden while nothing scrolls and in the light or dark
+  design, as on macOS. The page's own thin scroll bars stay for macOS and Linux; on Windows the page leaves the scroll
+  bars alone, since styled scroll bars are no overlays. An early script (`public/color-scheme.js`) marks the system on
+  the root as `data-platform`; components that hide a scroll bar still do.
+- **Font:** on Windows 11 the variable Segoe UI ("Segoe UI Variable Text", titles fall back to "Segoe UI Variable
+  Display"), which has every weight; the older Segoe UI has no medium weight, so medium text looked regular.
+- **Window:** it opens centred and never larger than the work area of the screen (`center`, `preventOverflow`); on a
+  laptop with 150 % scaling a window of 1200 × 800 did not fit. On Windows it opens hidden and shows once the app has
+  drawn (`app/DesktopWindow.tsx`, `showWindow`), so the webview's white start never flashes; the shell shows it after
+  four seconds should the app never get that far, without bringing it to the front. A second launch brings the window
+  back also when it is minimized.
+- **Browser behaviour held back** (desktop app only, `app/windowInput.ts`): keys the webview answers as a browser do
+  nothing unless the app has a command for them – F5 and Ctrl+R reload the window and would drop what is still on its
+  way to the core, Ctrl+F, F3 and Ctrl+G open a find bar, Ctrl+P prints the whole window, Ctrl+S, U, O, J and H save the
+  page, show its source, open files, downloads or history, F7 turns on caret browsing, Alt+arrows and the browser keys
+  go through the window's own history. The guard listens on the window after every handler of the app and leaves
+  Ctrl+Alt alone (AltGr on Windows). The webview's own menu (Back, Refresh, Save as, Print) no longer appears; text
+  fields, editable text and selected text keep the system's menu with cut, copy, paste and spelling. The keys are
+  not held back on macOS: the WebKit view has none of them, and Cmd+H hides the app there.
+- **Mouse:** the side buttons go back and forward through the opened pages, as in a browser or the file manager.
+- **Printing:** the print job carries the page's title: the PDF is named after it, and on Windows the header of each
+  sheet shows it instead of the app's name.
+
+**Reasons:** the system's own scroll bars and font make the app look like a Windows app rather than a web page; a
+reload by F5 or the menu can lose typing that has not reached the core yet. Configuration and small frontend changes
+only: native code for Windows alone cannot be compiled or tried on the development machine, so the shell's new code is
+the same on every system.
+
+**Alternatives:** the page's own scroll bars on Windows too (they take room and never hide); switching off the
+webview's browser keys and menu through its native settings (not offered by Tauri, and Windows-only native code);
+Mica as window material on Windows 11, like the translucent frame on macOS (needs a transparent window, through which
+the desktop shows on Windows 10 and while starting; possible after a test on Windows); a title bar of its own (loses
+the system's snap layouts).
+
+**Consequences:** checklist 99 in the built app on Windows. The address and date the print dialog adds as header and
+footer on Windows are switched off there under "Headers and footers"; the app cannot switch them off.
+
+## D-147 HTML export (M43)
+
+**Context:** the HTML export (IO-13, should) is the largest open export: pages readable in any browser, without the
+app, offline, with navigation and with their attachments; hosted on a web server it replaces publishing as a website
+(NZ-03). D-144 put it after printing and PDF. The Markdown export (D-57) already lays out a workspace as files: folders
+follow the page tree, readable names, relative links, attachments in one folder, the same bytes for the same data.
+
+**Decision:** milestone M43:
+- **Archive:** a ZIP laid out like the Markdown export – `Page.html` with a folder `Page/` for its sub-pages, a
+  collection as `Collection.html` with its records in its folder, the attachments in one folder – plus `index.html` at
+  the top with the whole exported tree. Unpacked, the folder opens offline in any browser and can be put on a web
+  server as it is. A page, a page with its sub-pages or the whole workspace, like the Markdown export.
+- **Each file a complete page:** language, title, a small stylesheet inside the page (light and dark from the system,
+  system fonts, nothing loaded from elsewhere) and no scripts. At the top a link to the overview and the path of
+  parent pages, then title, tags, a record's values and the content; at the end the sub-pages.
+- **Content:** headings, paragraphs with their alignment and colours, lists grouped as in the editor (numbering with its
+  start, check lists with ticked boxes), toggles and toggle headings that open and close (`details`), quotes, callouts
+  with their kind, code with its language, tables with header and merged cells, dividers, images with caption in the
+  page, files as links with their name, formulas as their LaTeX source, dates as dates, markers as tags. Links between
+  exported pages are relative; a link to a page outside the export is its title. A canvas comes out as its text and
+  pictures, like in the Markdown export. A collection's page is a table of its records: the title links to the record,
+  then its values in the order of the collection's properties.
+- **Safety:** every text is escaped; links only to web and mail addresses, phone numbers and files of the export – a
+  `javascript:` or `data:` link stays text; a content security policy in each page forbids scripts, plug-ins and forms,
+  should anything slip through.
+- **Texts of the export** (overview, sub-pages, untitled, the attachment folder) come in the language of the interface.
+
+**Reasons:** the layout of the Markdown export is proven and keeps both exports alike; files per page stay small and
+fast for 20,000 pages, which one file with everything would not; relative links and no scripts work from a disk and on
+any web server.
+
+**Alternatives:** one HTML file with everything and the pictures inside as data (huge for a large workspace, a picture
+shown on many pages stored many times, no hosting as a site); converting the Markdown export to HTML (loses toggles,
+colours, callouts and merged cells, and raw HTML in Markdown needs the same care); formulas drawn by a script or a TeX
+renderer in the core (a script contradicts a static, safe export; a renderer is a large dependency); a search inside the
+export (needs scripts).
+
+**Consequences:** formulas show as source text; text inside a canvas loses its position. New checklist item in the built
+app.
+
+**Addendum (M43-4):** the review closed two gaps. Links and picture addresses from the root (`/…`, `//server/…`,
+`\\server\…`) stay text: opened from a disk, a browser on Windows would fetch them from another computer over the
+network, for a picture without a click. A page name is also taken only if the page's file name (`name.html`, `name.md`,
+`name.csv`) is free among its siblings, so the file of “Plan” and the folder of a page “Plan.html” beside it never
+collide; this also applies to the Markdown export. Dates within text keep the ISO form `YYYY-MM-DD`, the same in every
+language and readable by programs.
+
+## D-148 Saved searches (M44)
+
+**Context:** saved searches (SR-12, could): a query with its filters, stored and run again. The search has filters for
+place, kind, period, tag and the archive (D-137, D-144) and understands `tag:`, `-word`, `titel:` and `#marker` in the
+input. D-134 put saved searches after the filters, once their use is clear. Comparable programs keep a saved search as
+a page of its own in the tree, or among bookmarks next to pages.
+
+**Decision:** milestone M44:
+- **Storage:** a map `savedSearches` in the workspace document: id → name, the input as typed, the filters as chosen
+  (place, kind, period, tag, archive) and the creation time. Deleting sets `deletedAt`, a trash flag. Periods stay
+  relative: “changed in the last 7 days” counts from the moment the search runs.
+- **Saving:** a button at the end of the search field, once something is asked, opens a small form with a name,
+  suggested from the input or the tag. A name already in use (case does not count) replaces that search's input and
+  filters; the button then says so.
+- **Running:** a list “Saved searches” in the sidebar, a configurable entry in the group of lists (D-131), shown once
+  there is one; a click opens the search with its input and filters. The empty search dialog lists them as well (arrow
+  keys and Enter), and the command palette finds them by name.
+- **Changing:** the context menu of a row in the sidebar renames a saved search or deletes it after a confirmation.
+- **What is gone:** a place that is no page of the tree any more counts as “everywhere” when the search runs; a deleted
+  tag already counts as “all tags”.
+
+**Reasons:** tags and markers already live in the workspace document, so saved searches need no new storage path, no
+migration and no new export format: they merge between devices like the tags and travel with the lossless export
+(`workspaceMaps`). A list in the sidebar is one click away without a page type of its own. Relative periods keep a
+search like “changed this week” useful.
+
+**Alternatives:** a page type “saved search” in the tree (a document per query, with rules of its own for the trash,
+copies, templates and every export); storage on the device (lost on another device and missing from backups); filters
+written into the input (they are selects since D-137).
+
+**Consequences:** saving, renaming and deleting are not undone with Cmd+Z, like the tag definitions; deleted searches
+stay in the document with their flag. The Markdown and HTML exports leave them out, as they are no pages.
+
+**Addendum (M44-4):** names are unique on one device only: the same name saved on two devices before they meet gives two
+entries, both listed, and either can be renamed or deleted; saving under that name again replaces the first by sort
+order. A saved search keeps its place even when the place is gone, so a page restored from the trash brings it back;
+while it is gone the search runs everywhere, and the save button shows the filters as not saved, which is true for what
+the dialog shows.
+
+## D-149 Custom keyboard shortcuts (M45)
+
+**Context:** SET-08 (should): every action can be bound, conflicts are detected, the bindings can be exported as a file.
+Since D-134 (M33-6) the overview lists every key from one catalogue (`src/ui/shortcutCatalog.ts`); the keys the window
+registers itself are generated from it, the keys of the editor library and of single views are listed as they work.
+Comparable programs record a key per command, warn about a key in use and keep the bindings in a file.
+
+**Decision:** milestone M45:
+- **What can be changed:** the keys the window registers itself (command palette, search, new page, daily note, print,
+  settings, sidebar, theme, tabs, back and forward, favourite) and a new group “Commands” with actions of the command
+  palette that had no key (new collection, canvas, page from a template, section; opening the start page, calendar,
+  markers, tags, mail, password manager, calculator, templates, archive and trash; protecting, archiving and duplicating
+  the open page; switching the language; the shortcut overview). The keys of the editor, of tables, calendar, mail, the
+  page tree and the canvas stay fixed: the editor library and the views handle them, and changing them would need a
+  keymap of their own in each place. The interface size, undo and redo stay fixed too (keys for several layouts, several
+  handlers). Saved searches get no keys; they come and go.
+- **Changing:** a changeable row of the overview has a button that opens a small dialog. It records the next key
+  combination, says what it would mean and offers “Default”, “No key”, “Cancel” and “Apply”. A changed shortcut has one
+  key; a default may have two.
+- **Rules for a new key:** it needs ⌘ or ⌃ on macOS, Ctrl or Alt elsewhere, or it is a function key, because a plain
+  letter would fire while typing. Arrows, Home and End, Page up and down, Backspace, Delete, Enter, Tab, Space and
+  Escape stay with moving, typing and dialogs. Refused as well: Ctrl+Alt with a character on Windows and Linux (AltGr
+  there), the Windows key, and keys of the system (copy, paste, cut and quit everywhere; ⌘H, ⌘M, ⌘` and the screenshot
+  keys on macOS; Alt+F4 and Ctrl+F4 elsewhere).
+- **Conflicts:** the key of a fixed shortcut is refused and the dialog names it; the key of another changeable shortcut
+  can be taken over, and the dialog says that the other one loses it.
+- **Matching:** letters by the letter of the layout; digits by their place, since Shift+1 types “!” on one layout and
+  “1” on another; letters with ⌥ on macOS by their place as well, since ⌥ changes the character. ⌘ and Ctrl are matched
+  exactly: Mantine's `mod` also took ⌃ on macOS and the Windows key elsewhere, so a key on ⌃ would have fired the one on
+  ⌘ too. Brackets stay matched by their place (D-134), except where that place types the zoom key: on German, Italian
+  and Spanish layouts the place of “]” types “+”, and ⌘+ there went forward instead of enlarging the interface. Such a
+  press is now left to the zoom, and recording it gives “+”; the key for forward can be changed there.
+- **Storage:** a preference of the device (`ui.shortcuts` in its local storage, like the sidebar entries of D-131),
+  because keyboard and system belong to the device. Only changed shortcuts are stored; a key that is unknown or not
+  allowed on this system is dropped when reading.
+- **File:** “Export …” writes the changed shortcuts as JSON (`"format": "notiz-shortcuts"`, version 1) through a save
+  dialog; “Import …” reads such a file, checks every key by the rules above and replaces the changed shortcuts of this
+  device; a notice says how many keys were taken and how many left out. “Reset all” restores every default after a
+  confirmation.
+- **Everywhere:** each place that shows or registers a key (palette, tooltips, start page, sidebar, settings) follows a
+  change at once; a shortcut without a key shows none.
+
+**Reasons:** the window's own keys and the palette's commands run through the app's code, so a changed key is one entry
+in a list that every place already reads. Rules instead of free combinations keep typing, copying and the system's keys
+working. The device is the right place for keys, and the file carries them to another device.
+
+**Alternatives:** changeable editor keys (a keymap per editor and view over the library's own keys: much code for keys
+rarely changed); bindings in the workspace document (they would reach devices with another system and keyboard); several
+keys per changed shortcut (more interface for little gain).
+
+**Consequences:** the overview marks changed shortcuts; tests hold the rules, the matching on both systems and the file
+format. ⌃ with a letter on macOS no longer opens what ⌘ with that letter opens. Conflicts are checked against the keys
+the catalogue lists; a handler that also takes a variant (⌃ with Z or F on macOS for undo and the search in the page) is
+not covered: the changed shortcut takes such a key, and the search in the page may open as well. On macOS a letter with
+⌥ is recorded by its place, so a layout that swaps letters (Z and Y on a German keyboard) shows the letter of the
+English place. Keys run by command only where the command is offered: archiving needs an open page in the page tree, the
+archive needs archived pages.
+
+**Addendum (M45-5):** the review added: what the window takes as zoom counts as the zoom key, so ⌘= and ⇧⌘+ (an English
+keyboard) are refused like ⌘+ instead of taking the zoom's key; a shortcut's own defaults can be recorded again even
+where the rules refuse them (Ctrl+Tab for the next tab, Alt+← for back on Windows and Linux); Shift+F10, the context
+menu key of Windows and Linux, counts as a key of the system; a digit also counts on the number pad, where it can be
+recorded as well; a file of shortcuts that an editor saved with a byte order mark is read.

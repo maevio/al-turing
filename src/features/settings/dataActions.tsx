@@ -1,10 +1,11 @@
-// Export and import (IO-15 lossless archive, IO-11 Markdown): the actions with their status dialog,
-// used by the settings and by the Markdown entry in each page's menu.
+// Export and import (IO-15 lossless archive, IO-11 Markdown, IO-13 HTML): the actions with their
+// status dialog, used by the settings and by the export entries in each page's menu.
 import { Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
 import { type ReactNode, useState } from "react";
-import { PRODUCT_FILE_NAME } from "../../app/product";
+import { PRODUCT_FILE_NAME, PRODUCT_NAME } from "../../app/product";
 import {
   type ExportResult,
+  exportHtml,
   exportMarkdown,
   exportWorkspace,
   importWorkspace,
@@ -34,6 +35,8 @@ export interface DataActions {
   exportAll: () => Promise<void>;
   /** Markdown of the whole workspace, or of one page with its sub-pages. */
   exportMarkdown: (pageId?: string) => Promise<void>;
+  /** HTML pages to read in a browser (D-147): the whole workspace, or one page with its sub-pages. */
+  exportHtml: (pageId?: string) => Promise<void>;
   importArchive: () => Promise<void>;
   /** Runs on in the background: the status bar shows it. */
   importMarkdown: () => Promise<void>;
@@ -102,6 +105,34 @@ export function useDataActions(): DataActions {
     );
   };
 
+  const html = (pageId?: string) => {
+    const title = pageId ? workspace.pages.get(pageId)?.title || t("sidebar.untitled") : null;
+    const name = t("data.htmlFileName", {
+      name: title ? fileNameOf(title) : PRODUCT_FILE_NAME,
+      date: today,
+    });
+    return runExport(
+      () =>
+        exportHtml({
+          suggestedName: name,
+          root: pageId ?? null,
+          untitled: t("sidebar.untitled"),
+          attachmentsFolder: t("data.attachmentsFolder"),
+          collectionHeaders: {
+            title: t("collection.title"),
+            created: t("collection.created"),
+            changed: t("collection.changed"),
+          },
+          doneTag: t("markers.doneTag"),
+          language,
+          title: title ?? workspace.name ?? PRODUCT_NAME,
+          overview: t("data.htmlOverview"),
+          subpages: t("data.htmlSubpages"),
+        }),
+      "data.exportedHtml",
+    );
+  };
+
   const importArchive = async () => {
     // Importing never mixes with existing pages (the core refuses as well).
     if (workspace.pages.size > 0) {
@@ -164,5 +195,12 @@ export function useDataActions(): DataActions {
     </Modal>
   );
 
-  return { exportAll, exportMarkdown: markdown, importArchive, importMarkdown, dialog };
+  return {
+    exportAll,
+    exportMarkdown: markdown,
+    exportHtml: html,
+    importArchive,
+    importMarkdown,
+    dialog,
+  };
 }

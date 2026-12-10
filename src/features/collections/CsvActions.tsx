@@ -15,7 +15,14 @@ import {
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages";
 import type { ActionHistory } from "./actionHistory";
-import { type ColumnPlan, initialPlan, NEW_PROPERTY, prepareSchema, SKIP } from "./csvImport";
+import {
+  type ColumnPlan,
+  csvTargets,
+  initialPlan,
+  NEW_PROPERTY,
+  prepareSchema,
+  SKIP,
+} from "./csvImport";
 import { PROPERTY_TYPES, type Property, type PropertyType } from "./schema";
 import { defaultStatusOptions } from "./status";
 import { syncSchema } from "./typeChange";
@@ -135,7 +142,7 @@ export function CsvActions({
   const targets = [
     { value: FIELD_TITLE, label: t("collection.title") },
     { value: NEW_PROPERTY, label: t("collection.csv.newProperty") },
-    ...columns.map((column) => ({ value: column.id, label: column.name })),
+    ...csvTargets(columns).map((column) => ({ value: column.id, label: column.name })),
     { value: SKIP, label: t("collection.csv.skip") },
   ];
   const change = (at: number, changes: Partial<ColumnPlan>) =>

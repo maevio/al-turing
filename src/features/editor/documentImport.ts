@@ -79,22 +79,33 @@ export function insertImported(editor: Editor, blocks: PartialBlock[], at?: stri
 
 /**
  * Puts what was read into the open page: one part at the cursor; several parts (the notes of a note
- * export) as subpages, with a list of links to them at the cursor.
+ * export) as subpages, with a list of links to them at the cursor. A subpage gets the tags of its
+ * part (D-144); a part taken into the open page keeps them as a line above its text, since the page
+ * has tags of its own.
  */
 export async function placeImport(
   editor: Editor,
   parts: ImportedPart[],
   at: string | undefined,
-  createSubpage: (title: string, fill: (content: Y.Doc) => void) => Promise<string>,
+  createSubpage: (title: string, fill: (content: Y.Doc) => void, tags: string[]) => Promise<string>,
+  tagsLine: (tags: string) => string,
 ): Promise<void> {
   const [only] = parts;
   if (parts.length === 1 && only) {
-    insertImported(editor, partBlocks(only, editor), at);
+    const blocks = partBlocks(only, editor);
+    if (only.tags && only.tags.length > 0) {
+      const line = tagsLine(only.tags.join(", "));
+      blocks.unshift({
+        type: "paragraph",
+        content: [{ type: "text", text: line, styles: { italic: true } }],
+      });
+    }
+    insertImported(editor, blocks, at);
     return;
   }
   const links: PartialBlock[] = [];
   for (const part of parts) {
-    const id = await createSubpage(part.title, fillWithPart(part));
+    const id = await createSubpage(part.title, fillWithPart(part), part.tags ?? []);
     links.push({ type: "bulletListItem", content: [{ type: "pageRef", props: { pageId: id } }] });
   }
   insertImported(editor, links, at);

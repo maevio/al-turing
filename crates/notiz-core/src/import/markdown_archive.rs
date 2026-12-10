@@ -1,7 +1,8 @@
 //! A ZIP archive of Markdown files with CSV files for tables, as other note apps export them (IO-01,
 //! D-84). There is no specification of it, so reading is tolerant: file names end
 //! in an id that goes, sub-pages stand in a folder named like their page, a CSV file's folder holds
-//! its rows as pages. Everything that does not fit goes into the report.
+//! its rows as pages. Everything that does not fit goes into the report. Front matter above a page
+//! gives it its tags (D-144); its other fields stay as a block of text at the start of the page.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use zip::ZipArchive;
 
+use super::front_matter::{self, FrontMatter};
 use super::markdown::{self, Links, Target};
 use super::{ImportSource, Importer};
 use crate::collection::csv;
@@ -254,6 +256,18 @@ fn split_title<'a>(text: &'a str, file_name: &str) -> (Option<String>, &'a str) 
     }
 }
 
+/// Fields of front matter as a code block, with a fence longer than any run of backticks in them.
+fn yaml_block(fields: &str) -> String {
+    let mut longest = 0;
+    let mut run = 0;
+    for c in fields.chars() {
+        run = if c == '`' { run + 1 } else { 0 };
+        longest = longest.max(run);
+    }
+    let fence = "`".repeat((longest + 1).max(3));
+    format!("{fence}yaml\n{fields}\n{fence}\n\n")
+}
+
 /// What a row's page writes below its title about the columns is in the table already.
 fn without_properties<'a>(body: &'a str, headers: &[String]) -> &'a str {
     let mut rest = body;
@@ -406,6 +420,7 @@ impl ImportSource for MarkdownArchive {
 
         // The text of every page first: a title stands in it, and links can point forward.
         let mut texts: HashMap<String, String> = HashMap::new();
+        let mut matters: HashMap<String, FrontMatter> = HashMap::new();
         for path in &page_paths {
             importer.step(done, total)?;
             done += 1;
@@ -417,6 +432,15 @@ impl ImportSource for MarkdownArchive {
                             importer.finding("badEncoding", path, None);
                             String::from_utf8_lossy(error.as_bytes()).into_owned()
                         }
+                    };
+                    // The title follows the front matter, if there is any.
+                    let text = match front_matter::split(&text) {
+                        Some((matter, rest)) => {
+                            let rest = rest.to_owned();
+                            matters.insert(path.clone(), matter);
+                            rest
+                        }
+                        None => text,
                     };
                     texts.insert(path.clone(), text);
                 }
@@ -567,6 +591,16 @@ impl ImportSource for MarkdownArchive {
                 Some(table) => without_properties(body, &table.rows.headers),
                 None => body,
             };
+            // A row has no tags: its front matter stays text in full, a page's without the tags.
+            let matter = matters.remove(path);
+            let kept = matter.as_ref().and_then(|matter| match row {
+                Some(_) => Some(matter.all.as_str()),
+                None => matter.rest.as_deref(),
+            });
+            let body = match kept {
+                Some(fields) => format!("{}{body}", yaml_block(fields)),
+                None => body.to_owned(),
+            };
             let mut reading = Reading {
                 contents: &mut contents,
                 importer,
@@ -575,7 +609,7 @@ impl ImportSource for MarkdownArchive {
                 file: path,
                 error: None,
             };
-            let nodes = markdown::blocks(body, &mut reading);
+            let nodes = markdown::blocks(&body, &mut reading);
             if let Some(error) = reading.error {
                 return Err(error);
             }
@@ -588,6 +622,9 @@ impl ImportSource for MarkdownArchive {
                 None => {
                     if let Some(id) = targets.get(path) {
                         importer.set_content(id, nodes);
+                        if let Some(matter) = matter.filter(|matter| !matter.tags.is_empty()) {
+                            importer.set_tags(id, matter.tags);
+                        }
                     }
                 }
             }

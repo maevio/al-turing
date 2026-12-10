@@ -3,13 +3,15 @@
 // history of the collection document, all in the order they happened (BH-UR-03).
 import { Drawer, Group, Loader, Stack, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { useI18n } from "../../i18n/I18nProvider";
 import { ViewActions } from "../../ui/ViewActions";
 import { CollectionCalendar } from "../calendar/CollectionCalendar";
 import { historyAction } from "../editor/historyKeys";
 import { useCover } from "../editor/PageCover";
+import { PageTags } from "../tags/PageTags";
+import { TagButton } from "../tags/TagPicker";
 import { FavoriteButton } from "../workspace/FavoriteButton";
 import { PageTitle } from "../workspace/PageTitle";
 import type { PageRecord } from "../workspace/tree";
@@ -63,7 +65,16 @@ function hasOwnUndo(target: HTMLElement): boolean {
   return dirty === undefined ? target.value !== target.defaultValue : dirty === "true";
 }
 
-export function CollectionView({ page, active }: { page: PageRecord; active: boolean }) {
+export function CollectionView({
+  page,
+  active,
+  banner = null,
+}: {
+  page: PageRecord;
+  active: boolean;
+  /** A band below the page's actions: that the collection is archived (NAV-27). */
+  banner?: ReactNode;
+}) {
   const { t } = useI18n();
   const workspace = useWorkspace();
   // The cover of a collection lives in the page tree, like that of any page (ED-35).
@@ -161,11 +172,14 @@ export function CollectionView({ page, active }: { page: PageRecord; active: boo
       <Stack gap="lg" className={classes.page} aria-label={t("collection.label")} role="region">
         <div>
           <PageTitle page={page} />
+          <PageTags pageId={page.id} />
         </div>
         <ViewActions active={active}>
           <FavoriteButton pageId={page.id} />
+          <TagButton pageId={page.id} />
           {cover.add}
         </ViewActions>
+        {banner}
         <div ref={content} className={classes.content}>
           <Group gap="sm" justify="space-between">
             <ViewTabs

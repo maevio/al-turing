@@ -35,6 +35,12 @@
   text-underline-offset: 3px;
 }
 
+/* Raised and lowered text keeps the line height, as in the editor (ED-19). */
+.rows :global(.bn-inline-content sup),
+.rows :global(.bn-inline-content sub) {
+  line-height: 0;
+}
+
 .rows :global(input[type="checkbox"]) {
   pointer-events: none;
 }

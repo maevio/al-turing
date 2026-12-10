@@ -567,9 +567,6 @@ fn run_markdown(run: &Run) -> String {
     } else {
         escape(inner)
     };
-    if has(run, "underline") {
-        body = format!("<u>{body}</u>");
-    }
     if has(run, "strike") {
         body = format!("~~{body}~~");
     }
@@ -578,6 +575,17 @@ fn run_markdown(run: &Run) -> String {
     }
     if has(run, "bold") {
         body = format!("**{body}**");
+    }
+    // Markdown has no syntax for these; it allows the HTML elements of the same meaning. Outside the
+    // markers: `**` between a letter and `<` would be no emphasis (`mc**<sup>2</sup>**`).
+    if has(run, "underline") {
+        body = format!("<u>{body}</u>");
+    }
+    if has(run, "superscript") {
+        body = format!("<sup>{body}</sup>");
+    }
+    if has(run, "subscript") {
+        body = format!("<sub>{body}</sub>");
     }
     if let Some(href) = run
         .attributes
@@ -676,6 +684,11 @@ mod tests {
             "***beides***"
         );
         assert_eq!(run_markdown(&run("a*b_c", &[])), "a\\*b\\_c");
+        assert_eq!(
+            run_markdown(&run("2", &["superscript", "bold"])),
+            "<sup>**2**</sup>"
+        );
+        assert_eq!(run_markdown(&run(" 2 ", &["subscript"])), " <sub>2</sub> ");
         assert_eq!(run_markdown(&run("x `y`", &["code"])), "`` x `y` ``");
         assert_eq!(escape_line_start("# kein Titel"), "\\# kein Titel");
         assert_eq!(escape_line_start("1. kein Punkt"), "1\\. kein Punkt");

@@ -8,6 +8,7 @@ import { useOptionalI18n } from "../../i18n/I18nProvider";
 import { watchFresh } from "./contentButton";
 import { Formula, FormulaEditor, type FormulaTexts } from "./Formula";
 import classes from "./Formula.module.css";
+import { useEditable } from "./pageLock";
 
 type Translate = NonNullable<ReturnType<typeof useOptionalI18n>>["t"];
 
@@ -46,7 +47,7 @@ export const mathBlock = createReactBlockSpec(blockConfig, {
   render: function MathBlockView({ block, editor }) {
     const i18n = useOptionalI18n();
     const [opened, setOpened] = useState(false);
-    const editable = editor.isEditable && i18n !== null;
+    const editable = useEditable(editor) && i18n !== null;
     useEffect(
       () => (editable ? watchFresh(block.id, () => setOpened(true)) : undefined),
       [editable, block.id],
@@ -85,7 +86,7 @@ export const inlineMath = createReactInlineContentSpec(inlineConfig, {
   render: function InlineMathView({ inlineContent, updateInlineContent, editor }) {
     const i18n = useOptionalI18n();
     const source = inlineContent.props.source;
-    const editable = editor.isEditable && i18n !== null;
+    const editable = useEditable(editor) && i18n !== null;
     const [opened, setOpened] = useState(() => {
       if (!editable || source !== "" || Date.now() - freshInlineAt > FRESH_MS) return false;
       freshInlineAt = Number.NEGATIVE_INFINITY;

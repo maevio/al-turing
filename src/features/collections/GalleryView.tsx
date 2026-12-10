@@ -11,7 +11,7 @@ import { useWeekStart } from "../../ui/weekStart";
 import { attachmentUrl } from "../editor/attachments";
 import { usePictureUrl } from "../editor/usePictureUrl";
 import type { ActionHistory } from "./actionHistory";
-import { CardValue } from "./CardValue";
+import { CardValue, cardValueOf } from "./CardValue";
 import classes from "./collections.module.css";
 import { makeRecord } from "./recordTemplates";
 import type { Property } from "./schema";
@@ -65,7 +65,7 @@ function GalleryCard({ row, properties, showPicture, onOpen, onTrash }: CardProp
   const [failed, setFailed] = useState<string | null>(null);
   const shown = properties
     .flatMap((property) => {
-      const value = row.values[property.id];
+      const value = cardValueOf(row, property);
       return value ? [{ property, value }] : [];
     })
     .slice(0, CARD_VALUES);
@@ -101,7 +101,7 @@ function GalleryCard({ row, properties, showPicture, onOpen, onTrash }: CardProp
             <Text size="xs" className={classes.muted} span>
               {property.name}
             </Text>
-            <CardValue property={property} value={value} />
+            <CardValue property={property} value={value} links={row.links?.[property.id]} />
           </div>
         ))}
       </div>

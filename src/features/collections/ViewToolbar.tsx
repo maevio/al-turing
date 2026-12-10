@@ -23,7 +23,7 @@ import type { MessageKey } from "../../i18n/messages";
 import { editableNumber, parseNumber } from "./cellValues";
 import classes from "./collections.module.css";
 import { GroupPanel, groupProperty } from "./GroupPanel";
-import { isPhase, PHASES, type Property } from "./schema";
+import { isPhase, PHASES, type Property, RELATION } from "./schema";
 import { phaseKey } from "./status";
 import {
   type CardSize,
@@ -290,10 +290,14 @@ function FilterPanel({ doc, viewId, view, columns, fieldOptions }: PanelProps) {
   );
 }
 
-function SortPanel({ doc, viewId, view, columns, fieldOptions, layout }: PanelProps) {
+function SortPanel({ doc, viewId, view, columns, fieldOptions: all, layout }: PanelProps) {
   const { t } = useI18n();
   const nameOf = useFieldNames(columns);
   const save = (sorts: ViewSort[]) => setViewSorts(doc, sorts, viewId);
+  // Linked records give no order (D-145).
+  const fieldOptions = all.filter(
+    (option) => columns.find((column) => column.id === option.value)?.type !== RELATION,
+  );
   const unused = fieldOptions.find(
     (option) => !view.sorts.some((sort) => sort.field === option.value),
   );

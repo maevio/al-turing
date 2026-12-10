@@ -41,6 +41,11 @@ impl Tree {
         self.set(id, "favoriteKey", Any::from(key))
     }
 
+    /// Moves a page to the archive (NAV-27) at `at`, as the app stores it.
+    pub fn archive(&self, id: &str, at: i64) -> Vec<u8> {
+        self.set(id, "archivedAt", Any::from(at))
+    }
+
     /// Makes the page a template (D-108), as the app stores it.
     pub fn make_template(&self, id: &str) -> Vec<u8> {
         self.set(id, "template", Any::Bool(true))

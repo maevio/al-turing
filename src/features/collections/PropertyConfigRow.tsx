@@ -1,5 +1,6 @@
 // What a property can set besides name and type: how numbers and dates are shown and entered
-// (DB-05, DB-09), and the options of select and status properties (DB-06…DB-08).
+// (DB-05, DB-09), the options of select and status properties (DB-06…DB-08), and the collection a
+// relation links to and whether it shows there too (DB-15).
 import {
   ActionIcon,
   Button,
@@ -17,6 +18,7 @@ import { useState } from "react";
 import type * as Y from "yjs";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages";
+import { useWorkspace } from "../workspace/WorkspaceProvider";
 import classes from "./collections.module.css";
 import { optionStyle, PhaseIcon } from "./OptionPicker";
 import {
@@ -29,6 +31,7 @@ import {
   type Phase,
   type Property,
   type PropertyOption,
+  RELATION,
   renameOption,
   restoreOption,
   setOptionColor,
@@ -36,6 +39,8 @@ import {
   setPropertyConfig,
 } from "./schema";
 import { phaseKey } from "./status";
+import { reversesOf, showInTarget, useReverseName } from "./twoWay";
+import { useDocument } from "./useDocument";
 
 const DECIMALS = ["0", "1", "2", "3", "4"];
 const AUTO = "auto";
@@ -336,8 +341,157 @@ function StatusSettings({ doc, property }: { doc: Y.Doc; property: Property }) {
   );
 }
 
-export function PropertyConfigRow({ doc, property }: { doc: Y.Doc; property: Property }) {
+const messageOf = (error: unknown) => String((error as { message?: unknown })?.message ?? error);
+
+/**
+ * Whether a relation shows in its target too, as a reverse property there (D-145); if not, a way to
+ * add one. Read from the target's document, so a reverse property deleted there counts as gone.
+ */
+function TwoWayState({
+  doc,
+  collectionId,
+  property,
+  target,
+  title,
+}: {
+  doc: Y.Doc;
+  collectionId: string;
+  property: Property;
+  target: string;
+  title: string;
+}) {
+  const { t } = useI18n();
+  const loaded = useDocument(target);
+  const fallback = useReverseName(collectionId, target, property.name);
+  const [opened, setOpened] = useState(false);
+  const [name, setName] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (loaded.kind !== "ready") return null;
+  const reverse = reversesOf(loaded.doc, collectionId, property.id)[0];
+  if (reverse) {
+    return (
+      <Text size="xs" className={classes.muted}>
+        {t("collection.relationShownThere", { title, name: reverse.name })}
+      </Text>
+    );
+  }
+  const create = () => {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    showInTarget(doc, collectionId, property.id, name.trim() || fallback)
+      .then(() => {
+        setOpened(false);
+        setName("");
+      })
+      .catch((cause: unknown) =>
+        setError(t("collection.relationTwoWayError", { message: messageOf(cause) })),
+      )
+      .finally(() => setPending(false));
+  };
+  return (
+    <>
+      <Popover opened={opened} onChange={setOpened} withinPortal position="bottom-start" trapFocus>
+        <Popover.Target>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            aria-expanded={opened}
+            onClick={() => setOpened((open) => !open)}
+          >
+            {t("collection.relationShowThere")}
+          </Button>
+        </Popover.Target>
+        <Popover.Dropdown>
+          <Group gap="xs" align="flex-end">
+            <TextInput
+              data-autofocus
+              size="xs"
+              label={t("collection.relationReverseName")}
+              placeholder={fallback}
+              value={name}
+              onChange={(event) => setName(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") create();
+                if (event.key === "Escape") setOpened(false);
+              }}
+            />
+            <Button size="xs" variant="default" loading={pending} onClick={create}>
+              {t("collection.relationShowThereConfirm")}
+            </Button>
+          </Group>
+        </Popover.Dropdown>
+      </Popover>
+      {error && (
+        <Text role="alert" size="xs" c="var(--bw-danger)">
+          {error}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/**
+ * The collection a relation links to: chosen when the relation was added, it stays. A reverse
+ * property says which relation it shows from the other side.
+ */
+function RelationSettings({
+  doc,
+  collectionId,
+  property,
+}: {
+  doc: Y.Doc;
+  collectionId: string;
+  property: Property;
+}) {
+  const { t } = useI18n();
+  const { pages, visibleIds } = useWorkspace();
+  const target = property.config.target;
+  const page = target && visibleIds.has(target) ? pages.get(target) : undefined;
+  if (!target || !page) {
+    return (
+      <Text size="xs" className={classes.muted}>
+        {t("collection.relationTargetMissing")}
+      </Text>
+    );
+  }
+  const title = page.title || t("sidebar.untitled");
+  if (property.config.reverseOf !== null) {
+    return (
+      <Text size="xs" className={classes.muted}>
+        {t("collection.relationReverseOf", { title })}
+      </Text>
+    );
+  }
+  return (
+    <Group gap="xs" align="center">
+      <Text size="xs" className={classes.muted}>
+        {t("collection.relationTo", { title })}
+      </Text>
+      <TwoWayState
+        doc={doc}
+        collectionId={collectionId}
+        property={property}
+        target={target}
+        title={title}
+      />
+    </Group>
+  );
+}
+
+export function PropertyConfigRow({
+  doc,
+  collectionId,
+  property,
+}: {
+  doc: Y.Doc;
+  collectionId: string;
+  property: Property;
+}) {
   switch (property.type) {
+    case RELATION:
+      return <RelationSettings doc={doc} collectionId={collectionId} property={property} />;
     case "number":
       return <NumberSettings doc={doc} property={property} />;
     case "date":

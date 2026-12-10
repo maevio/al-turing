@@ -57,11 +57,15 @@ export function MarkersView({ active }: { active: boolean }) {
   });
   const [showDone, setShowDone] = useState(() => stored(DONE_KEY) === "true");
 
+  // Paragraphs of pages in the archive stay out, as in the search (NAV-27). A key, so that only a
+  // change of the archive asks again, not every change of the tree.
+  const archivedKey = [...workspace.archiveOwners.keys()].join("\u0000");
   // biome-ignore lint/correctness/useExhaustiveDependencies: `asked` is the moment to ask again.
   useEffect(() => {
     if (!active) return;
     let live = true;
-    markerPlaces().then(
+    const leftOut = archivedKey ? archivedKey.split("\u0000") : [];
+    markerPlaces(undefined, leftOut.length > 0 ? { exceptPages: leftOut } : undefined).then(
       (result) => {
         if (!live) return;
         setOverview(result);
@@ -72,7 +76,7 @@ export function MarkersView({ active }: { active: boolean }) {
     return () => {
       live = false;
     };
-  }, [active, asked]);
+  }, [active, asked, archivedKey]);
 
   const defs = workspace.markerDefs;
   const defOf = useMemo(() => new Map(defs.map((def) => [def.id, def])), [defs]);
@@ -174,11 +178,15 @@ export function MarkersView({ active }: { active: boolean }) {
     const checkable = markerId === CHECKLIST || def?.checkable;
     const name = nameOf(markerId);
     if (checkable) {
+      // A protected page keeps its ticks as they are (ED-40).
+      const locked = workspace.pages.get(row.pageId)?.readOnly === true;
       return (
         <Checkbox
           key={markerId}
           size="xs"
           checked={doneAt !== null}
+          disabled={locked}
+          title={locked ? t("readOnly.blocked") : undefined}
           aria-label={t("markers.overview.tick", { name, text: row.context || name })}
           onChange={(event) => tick(row, markerId, event.currentTarget.checked)}
         />

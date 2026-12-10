@@ -559,3 +559,81 @@ fn a_filter_still_finds_hits_beyond_the_first_candidates() {
     assert_eq!(titles_in(&workspace, "notiz ", &filter), vec!["Alt"]);
     workspace.close().unwrap();
 }
+
+#[test]
+fn pages_with_tags_narrow_the_search_and_alone_are_listed() {
+    let (_dir, workspace) = open();
+    let tree = Tree::new();
+    let trip = add_page(&workspace, &tree, "Reise nach Rom", "Packliste und Plan");
+    let budget = add_page(&workspace, &tree, "Budget", "Plan für das Jahr");
+    let recipes = collection_with(&workspace, &tree, "Rezepte", &["Plan für Brot"]);
+    let old = add_page(&workspace, &tree, "Alter Plan", "verworfen");
+    let trashed = add_page(&workspace, &tree, "Plan im Papierkorb", "weg");
+    save_tree(&workspace, tree.trash(&trashed));
+    // The last change decides the order of a list of tagged pages.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as f64;
+    save_tree(
+        &workspace,
+        tree.set_field(&trip, "updatedAt", Any::from(now + 7_200_000.0)),
+    );
+    save_tree(
+        &workspace,
+        tree.set_field(&old, "updatedAt", Any::from(now + 3_600_000.0)),
+    );
+    workspace.flush_search_index();
+    let only = |ids: &[&String]| SearchFilter {
+        only_pages: Some(ids.iter().map(|id| (*id).clone()).collect()),
+        ..SearchFilter::default()
+    };
+    let except = |ids: &[&String]| SearchFilter {
+        except_pages: Some(ids.iter().map(|id| (*id).clone()).collect()),
+        ..SearchFilter::default()
+    };
+    let sorted = |query: &str, filter: SearchFilter| {
+        let mut found = titles_in(&workspace, query, &filter);
+        found.sort();
+        found
+    };
+
+    // Words within the tagged pages; a tagged collection brings its records along.
+    assert_eq!(
+        sorted("plan ", only(&[&trip, &recipes])),
+        vec!["Plan für Brot", "Reise nach Rom"]
+    );
+    assert_eq!(
+        sorted("plan ", except(&[&trip, &recipes])),
+        vec!["Alter Plan", "Budget"]
+    );
+    // A tag no page carries finds nothing.
+    assert!(sorted("plan ", only(&[])).is_empty());
+
+    // Tags alone list the tagged pages (not the records), the last changed first, without the trash.
+    assert_eq!(
+        titles_in(&workspace, "", &only(&[&budget, &old, &trip, &trashed])),
+        vec!["Reise nach Rom", "Alter Plan", "Budget"]
+    );
+    assert_eq!(
+        titles_in(&workspace, " ", &only(&[&recipes])),
+        vec!["Rezepte"]
+    );
+    let listed = workspace.search_in("", 50, &only(&[&trip])).unwrap();
+    assert_eq!(listed[0].excerpt, "Packliste und Plan");
+    assert!(listed[0].title_highlights.is_empty());
+    // Words to leave out still count; the other filters too.
+    assert_eq!(
+        titles_in(&workspace, "-verworfen", &only(&[&old, &trip])),
+        vec!["Reise nach Rom"]
+    );
+    let below_nothing = SearchFilter {
+        under: Some(budget.clone()),
+        ..only(&[&old, &trip])
+    };
+    assert!(titles_in(&workspace, "", &below_nothing).is_empty());
+    // Nothing named, nothing listed.
+    assert!(titles_in(&workspace, "", &SearchFilter::default()).is_empty());
+    assert!(titles_in(&workspace, "", &except(&[&trip])).is_empty());
+    workspace.close().unwrap();
+}

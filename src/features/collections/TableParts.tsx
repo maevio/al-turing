@@ -121,6 +121,7 @@ export const TableRow = memo(function TableRow({
               doc={doc}
               property={column}
               value={row.values[column.id]}
+              links={row.links?.[column.id]}
               label={t("collection.cell", names)}
               endLabel={t("collection.dateEnd", names)}
               onSave={(value) => onValue(index, row, column.id, value)}
@@ -157,7 +158,8 @@ export function HeaderCell({
   sorts: ViewSort[];
   width: number;
   pinned?: boolean;
-  onSort: (event: MouseEvent, field: string) => void;
+  /** `null` for a column that cannot be sorted by. */
+  onSort: ((event: MouseEvent, field: string) => void) | null;
   onResize: (field: string, width: number) => void;
   onResized: (field: string, width: number) => void;
 }) {
@@ -193,7 +195,8 @@ export function HeaderCell({
       <button
         type="button"
         className={classes.sortButton}
-        onClick={(event) => onSort(event, field)}
+        disabled={onSort === null}
+        onClick={(event) => onSort?.(event, field)}
       >
         <span className={classes.headerName}>{name}</span>
         {sort && (sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}

@@ -10,6 +10,7 @@ import {
   PROPERTY_TYPES,
   type Property,
   type PropertyType,
+  RELATION,
 } from "./schema";
 import { FIELD_TITLE } from "./view";
 
@@ -30,6 +31,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 const asType = (guessed: string): PropertyType =>
   (PROPERTY_TYPES as readonly string[]).includes(guessed) ? (guessed as PropertyType) : "text";
 
+/** Properties a column can go to: linked records are not read from a file (D-145). */
+export const csvTargets = (properties: Property[]): Property[] =>
+  properties.filter((property) => property.type !== RELATION);
+
 /** What a column starts as: the title if it is called so (or else the first column), a property of the same name, or a new one. */
 export function initialPlan(columns: CsvColumn[], properties: Property[]): ColumnPlan[] {
   const named = columns.findIndex((column) =>
@@ -39,7 +44,7 @@ export function initialPlan(columns: CsvColumn[], properties: Property[]): Colum
   return columns.map((column, at) => {
     const type = asType(column.guessed);
     if (at === titleAt) return { target: FIELD_TITLE, type };
-    const existing = properties.find((property) => same(property.name, column.name));
+    const existing = csvTargets(properties).find((property) => same(property.name, column.name));
     return { target: existing?.id ?? NEW_PROPERTY, type };
   });
 }

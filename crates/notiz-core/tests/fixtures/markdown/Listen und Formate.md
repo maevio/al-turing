@@ -13,7 +13,7 @@ Zeile zwei
 
 \# keine Überschrift, \*kein\* Stern
 
-***fett und kursiv*** ~~durch~~, `` x `y` ``, <u>unter</u> und [Link](<https://example.org/a b>)
+***fett und kursiv*** ~~durch~~, `` x `y` ``, <u>unter</u>, x<sup>2</sup>, H<sub>2</sub>O und [Link](<https://example.org/a b>)
 
 ---
 

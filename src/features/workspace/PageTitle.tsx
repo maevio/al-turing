@@ -8,7 +8,16 @@ import classes from "./PageTitle.module.css";
 import type { PageRecord } from "./tree";
 import { useWorkspace } from "./WorkspaceProvider";
 
-export function PageTitle({ page, onEnter }: { page: PageRecord; onEnter?: () => void }) {
+export function PageTitle({
+  page,
+  onEnter,
+  readOnly = false,
+}: {
+  page: PageRecord;
+  onEnter?: () => void;
+  /** A protected page (ED-40): the title can be read and copied, not changed. */
+  readOnly?: boolean;
+}) {
   const { t } = useI18n();
   const workspace = useWorkspace();
   const [draft, setDraft] = useState(page.title);
@@ -29,6 +38,7 @@ export function PageTitle({ page, onEnter }: { page: PageRecord; onEnter?: () =>
       classNames={{ input: classes.title }}
       aria-label={t("editor.titleLabel")}
       placeholder={t("editor.titlePlaceholder")}
+      readOnly={readOnly}
       value={draft}
       onFocus={() => {
         editing.current = true;

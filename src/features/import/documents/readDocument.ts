@@ -6,6 +6,7 @@ import { attachmentHash, uploadFile } from "../../editor/attachments";
 import { cleanHtml, dataUrlBlob } from "./cleanHtml";
 import { docxToHtml } from "./docx";
 import { readEnex } from "./enex";
+import { splitFrontMatter, yamlBlock } from "./frontMatter";
 import { DOCUMENT_LIMIT, DocumentError, documentKind, titleOf } from "./kinds";
 import { archivePart, readWebArchive } from "./mht";
 import { escapeHtml } from "./pdfLayout";
@@ -22,6 +23,8 @@ export interface ImportedPart {
   content: { kind: "html"; html: string } | { kind: "markdown"; text: string };
   /** Files to attach at the end (the original PDF, files of a note). */
   files: AttachedFile[];
+  /** Names of its tags (D-144), from a note or the front matter of a Markdown file. */
+  tags?: string[];
 }
 
 export type DocumentFinding =
@@ -39,8 +42,6 @@ export interface DocumentOptions {
   /** Attaches the original file (PDF) after its content. */
   keepOriginal: boolean;
   password?: string;
-  /** Text for the line with a note's tags, e.g. "Tags: {tags}". */
-  tagsLine(tags: string): string;
 }
 
 export interface DocumentHooks {
@@ -175,18 +176,24 @@ export async function readDocument(
       if (pictures.missing > 0) findings.push({ code: "missingPictures", count: pictures.missing });
       return single({ kind: "html", html });
     }
-    case "markdown":
-      return single({ kind: "markdown", text: decodeText(bytes) });
+    case "markdown": {
+      const text = decodeText(bytes);
+      // Front matter gives the page its tags; its other fields stay text at the start (D-144).
+      const matter = splitFrontMatter(text);
+      if (!matter) return single({ kind: "markdown", text });
+      const fields = matter.rest === null ? "" : yamlBlock(matter.rest);
+      const content = { kind: "markdown" as const, text: fields + matter.body };
+      return { parts: [{ title, content, files: [], tags: matter.tags }], findings };
+    }
     case "text":
       return single({ kind: "html", html: textToHtml(decodeText(bytes)) });
     case "enex":
-      return readNotes(decodeText(bytes), options, hooks, findings);
+      return readNotes(decodeText(bytes), hooks, findings);
   }
 }
 
 async function readNotes(
   xml: string,
-  options: DocumentOptions,
   hooks: DocumentHooks,
   findings: DocumentFinding[],
 ): Promise<DocumentResult> {
@@ -199,17 +206,15 @@ async function readNotes(
     const pictures = pictureResolver((src) =>
       src.startsWith("enex:") ? (note.pictures.get(src.slice(5))?.blob ?? null) : null,
     );
-    let html = await cleanHtml(note.html, pictures);
+    const html = await cleanHtml(note.html, pictures);
     missing += pictures.missing;
-    if (note.tags.length > 0)
-      html = `<p><em>${escapeHtml(options.tagsLine(note.tags.join(", ")))}</em></p>${html}`;
     const files: AttachedFile[] = [];
     for (const file of note.files) {
       const name = file.name || "datei";
       files.push({ address: (await store(file.blob, name)).address, name });
     }
     if (note.encrypted) findings.push({ code: "encrypted", title: note.title });
-    parts.push({ title: note.title, content: { kind: "html", html }, files });
+    parts.push({ title: note.title, content: { kind: "html", html }, files, tags: note.tags });
     hooks.progress?.(index + 1, notes.length);
   }
   if (missing > 0) findings.push({ code: "missingPictures", count: missing });

@@ -18,6 +18,9 @@ const config = (changes: Partial<PropertyConfig> = {}): PropertyConfig => ({
   bar: false,
   withTime: false,
   range: false,
+  target: null,
+  reverse: null,
+  reverseOf: null,
   ...changes,
 });
 // Number formats use a non-breaking space before the unit.

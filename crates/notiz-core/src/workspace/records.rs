@@ -285,14 +285,16 @@ impl Workspace {
             property_id.to_owned(),
             self.device_id.clone(),
         );
-        let previous = self.writer.run(move |conn| {
+        let written = self.writer.run(move |conn| {
             let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            let previous = collection::set_value(&tx, &id, &property, value.as_ref(), &device)?;
+            let written = collection::set_value(&tx, &id, &property, value.as_ref(), &device)?;
             tx.commit()?;
-            Ok(previous)
+            Ok(written)
         })?;
-        self.indexer.changed(record_id);
-        Ok(previous)
+        for id in &written.changed {
+            self.indexer.changed(id);
+        }
+        Ok(written.previous)
     }
 
     /// What changing a property's type would do to its values (DB-33).

@@ -250,7 +250,11 @@ pub fn search(
     filter: &SearchFilter,
 ) -> Result<Vec<SearchHit>, CoreError> {
     let Some(query) = fts_query(input) else {
-        return Ok(Vec::new());
+        // Nothing to search for, but pages named: a query of tags alone lists them (D-144).
+        return match filter.only_pages {
+            Some(_) => listing(conn, input, limit, filter),
+            None => Ok(Vec::new()),
+        };
     };
     let allowed = allowed_pages(conn, filter)?;
     let lets_through = |page: &str| {
@@ -392,6 +396,59 @@ pub fn search(
             },
             page_id,
             title,
+            excerpt,
+            excerpt_highlights,
+        });
+    }
+    Ok(hits)
+}
+
+/// The pages a filter names when there is nothing to search for – a query of tags alone (D-144):
+/// pages of the tree, not records, the most recently changed first. Words to leave out still count.
+fn listing(
+    conn: &Connection,
+    input: &str,
+    limit: usize,
+    filter: &SearchFilter,
+) -> Result<Vec<SearchHit>, CoreError> {
+    let allowed = allowed_pages(conn, filter)?.unwrap_or_default();
+    let hidden = hidden_pages(conn)?;
+    let left_out: HashSet<String> = match excluded_query(input) {
+        Some(excluded) => conn
+            .prepare("SELECT page_id FROM page_fts WHERE page_fts MATCH ?1")?
+            .query_map([excluded], |row| row.get(0))?
+            .collect::<Result<_, _>>()?,
+        None => HashSet::new(),
+    };
+    let shown =
+        |id: &String| allowed.contains(id) && !hidden.contains(id) && !left_out.contains(id);
+    let pages: Vec<String> = conn
+        .prepare(
+            "SELECT p.id FROM page p LEFT JOIN page_activity a ON a.doc_id = p.id
+             ORDER BY MAX(p.updated_at, COALESCE(a.edited_at, 0)) DESC, p.id",
+        )?
+        .query_map([], |row| row.get::<_, String>(0))?
+        .filter(|row| row.as_ref().map_or(true, shown))
+        .take(limit)
+        .collect::<Result<_, _>>()?;
+    let tree = page_tree(conn)?;
+    let mut text = conn.prepare("SELECT body FROM page_text WHERE page_id = ?1")?;
+    let mut hits = Vec::with_capacity(pages.len());
+    for page_id in pages {
+        // A page whose content was never indexed (an empty canvas) still has its title.
+        let body: String = text
+            .query_row([&page_id], |row| row.get(0))
+            .optional()?
+            .unwrap_or_default();
+        let (excerpt, excerpt_highlights) = excerpt_with(&body, &[], false);
+        hits.push(SearchHit {
+            title: tree
+                .get(&page_id)
+                .map(|(_, title)| title.clone())
+                .unwrap_or_default(),
+            title_highlights: Vec::new(),
+            path: path_of(&tree, &page_id),
+            page_id,
             excerpt,
             excerpt_highlights,
         });
